@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>SpaceQuest</title>
-<meta name="claude:search" content="SpaceQuest is a starship console for kids' pretend play about space travel, built for iPad. Tap Power on ship to boot the console, then switch between seven ship stations such as a star map with real-time jumps between planets, a bio lab and ship status with fuel and a hydrogen harvester. It looks like glowing ship hardware on a deep indigo hull, with a starfield, light-speed jumps and sound effects. Similar to a sci-fi bridge or cockpit control panel.">
+<meta name="claude:search" content="SpaceQuest is a starship console for kids' pretend play about space travel, built for iPad. The crew jumps between planets on a star map in real time, flies manually in a cockpit view with meteors and passing ships, reads an encyclopedia with rotating 3D planets, and photographs samples in a bio lab. It looks like glowing ship hardware on a deep indigo hull, with sound effects. Similar to a sci-fi bridge or cockpit control panel.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -118,6 +118,111 @@ nav button[aria-current=true]{color:var(--ink);border-color:var(--c);background:
 #toast{position:fixed;z-index:9;left:50%;top:calc(env(safe-area-inset-top) + 92px);transform:translate(-50%,-20px);opacity:0;pointer-events:none;padding:14px 22px;border-radius:16px;background:#0f1435;border:2px solid var(--nav);font:700 20px var(--disp);box-shadow:0 0 30px rgba(92,200,255,.4);transition:.35s;text-align:center;max-width:90vw}
 #toast.on{opacity:1;transform:translate(-50%,0)}
 </style>
+<style>
+#cockpit{position:fixed;inset:0;z-index:6;display:none;background:#05071a;font-family:var(--disp)}
+#cockpit.on{display:block}
+#cpView{position:absolute;inset:0}
+#cpView canvas{width:100%;height:100%;display:block}
+.cpframe{position:absolute;inset:0;pointer-events:none;border-radius:0;box-shadow:inset 0 0 0 calc(env(safe-area-inset-left) + 14px) #0b0e24,inset 0 0 0 calc(env(safe-area-inset-left) + 18px) #2a3570,inset 0 0 120px 40px rgba(5,7,26,.9)}
+.cpframe::before,.cpframe::after{content:"";position:absolute;top:-10%;width:90px;height:130%;background:linear-gradient(90deg,#0b0e24,#1a2150);transform:rotate(14deg);left:6%}
+.cpframe::after{left:auto;right:6%;transform:rotate(-14deg);background:linear-gradient(270deg,#0b0e24,#1a2150)}
+.hud{position:absolute;color:#cfe9ff;text-shadow:0 0 8px rgba(92,200,255,.8);pointer-events:none}
+.hud b{font-weight:700}
+.hpanel{background:rgba(8,12,40,.72);border:1px solid rgba(92,200,255,.45);border-radius:16px;padding:12px 16px;backdrop-filter:blur(3px)}
+#cpTop{top:calc(env(safe-area-inset-top) + 18px);left:50%;transform:translateX(-50%);text-align:center;min-width:340px}
+#cpTop .dest{font:600 16px var(--disp);color:var(--dim)}
+#cpTop .eta{font:700 44px/1.05 var(--disp);font-variant-numeric:tabular-nums}
+#cpTop .pbar{margin:8px 0 0;height:8px}
+#cpLeftHud{left:calc(env(safe-area-inset-left) + 34px);bottom:calc(env(safe-area-inset-bottom) + 30px);min-width:200px}
+#cpRightHud{right:calc(env(safe-area-inset-right) + 34px);bottom:calc(env(safe-area-inset-bottom) + 30px);min-width:200px;text-align:right}
+.hrow{display:flex;justify-content:space-between;gap:16px;font-size:16px;margin:4px 0}
+.hrow span{color:var(--dim)}
+.hbar{height:10px;border-radius:6px;background:#0e1230;overflow:hidden;margin:6px 0 10px}
+.hbar i{display:block;height:100%;border-radius:6px}
+#cpSpeed{font:700 34px var(--disp);font-variant-numeric:tabular-nums}
+#cpAlert{top:42%;left:50%;transform:translate(-50%,-50%);font:700 26px var(--disp);color:#ffd27a;text-shadow:0 0 14px rgba(255,180,60,.9);opacity:0;transition:opacity .3s;text-align:center}
+#cpAlert.on{opacity:1}
+#cpRet{top:50%;left:50%;width:120px;height:120px;transform:translate(-50%,-50%);opacity:.75}
+#cpAuto{position:absolute;top:calc(env(safe-area-inset-top) + 22px);left:calc(env(safe-area-inset-left) + 30px);z-index:2;min-height:56px;padding:0 20px;border-radius:14px;border:2px solid var(--nav);background:rgba(8,12,40,.8);font:700 18px var(--disp);color:var(--ink)}
+.steer{position:absolute;top:22%;bottom:22%;width:18%;z-index:1;touch-action:none}
+#cpL{left:0}#cpR{right:0}
+.rotate{position:absolute;inset:0;z-index:3;display:none;place-items:center;text-align:center;background:rgba(5,7,26,.92);font:700 26px var(--disp);padding:30px}
+@media (orientation:portrait){.rotate{display:grid}}
+.pilot{display:grid;grid-template-columns:1fr 1fr;gap:8px;margin-top:14px}
+.pilot button{min-height:52px;border-radius:12px;border:2px solid var(--line);background:#0f1435;font:600 17px var(--disp)}
+.pilot button[aria-pressed=true]{border-color:var(--nav);background:rgba(92,200,255,.18)}
+.pilot button small{display:block;font:500 13px var(--body);color:var(--dim)}
+</style>
+<section id="cockpit" aria-label="Cockpit">
+  <div id="cpView"></div>
+  <div class="cpframe" aria-hidden="true"></div>
+  <svg id="cpRet" class="hud" viewBox="0 0 100 100" fill="none" stroke="#7fd6ff" stroke-width="1.6" aria-hidden="true"><circle cx="50" cy="50" r="22"/><path d="M50 8v18M50 74v18M8 50h18M74 50h18"/><circle cx="50" cy="50" r="2" fill="#7fd6ff"/></svg>
+  <div id="cpTop" class="hud hpanel"><div class="dest" id="cpDest"></div><div class="eta" id="cpEta">0:00</div><div class="pbar"><i id="cpProg"></i></div></div>
+  <div id="cpLeftHud" class="hud hpanel"><div class="hrow"><span>Speed</span></div><div id="cpSpeed">0.90 c</div><div class="hrow"><span>Fuel</span><b id="cpFuelT">0%</b></div><div class="hbar"><i id="cpFuel" style="background:linear-gradient(90deg,#ff6b4a,#ff8a5c)"></i></div></div>
+  <div id="cpRightHud" class="hud hpanel"><div class="hrow"><span>Shields</span><b id="cpShT">0%</b></div><div class="hbar"><i id="cpSh" style="background:#5cc8ff"></i></div><div class="hrow"><span>Oxygen</span><b id="cpOxT">0%</b></div><div class="hbar"><i id="cpOx" style="background:#4fe0c0"></i></div><div class="hrow"><span>Hull</span><b>OK</b></div></div>
+  <div id="cpAlert" class="hud"></div>
+  <div class="steer" id="cpL" aria-hidden="true"></div><div class="steer" id="cpR" aria-hidden="true"></div>
+  <button id="cpAuto">Switch to autopilot</button>
+  <div class="rotate">Turn the iPad sideways to fly</div>
+</section>
+<style>
+#st-bio.on{display:grid;grid-template-rows:auto auto 1fr;gap:14px;height:100%;padding:18px}
+.biohead{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.biohead h2{font-size:30px;color:var(--bio);margin-right:auto}
+.biohead h2 small{font:600 16px var(--disp);color:var(--dim);margin-left:10px}
+.shoot{position:relative;overflow:hidden;min-height:56px;padding:0 20px;border-radius:14px;border:2px solid var(--bio);background:rgba(155,225,93,.14);font:700 18px var(--disp);display:inline-flex;align-items:center;gap:10px;cursor:pointer}
+.shoot svg{width:24px;height:24px}
+.shoot input{position:absolute;inset:0;opacity:0;cursor:pointer;font-size:0}
+.shoot.alt{border-color:var(--line);background:rgba(35,44,102,.6)}
+.cats{display:flex;flex-wrap:wrap;gap:8px;align-items:center}
+.cat{min-height:44px;padding:0 16px;border-radius:999px;border:2px solid var(--line);background:rgba(35,44,102,.55);font:600 16px var(--disp);color:var(--ink)}
+.cat[aria-pressed=true]{border-color:var(--cc,var(--bio));background:color-mix(in srgb,var(--cc,var(--bio)) 22%,transparent)}
+.cat i{display:inline-block;width:10px;height:10px;border-radius:50%;background:var(--cc,var(--bio));margin-right:8px}
+.newcat{display:inline-flex;gap:6px}
+.newcat input{width:180px;min-height:44px;font-size:16px;padding:0 12px;border-radius:999px;border:2px solid var(--bio);background:#0f1435;-webkit-user-select:text;user-select:text}
+.samples{overflow:auto;display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:14px;align-content:start;padding-bottom:6px}
+.sample{display:grid;text-align:left;padding:0;border-radius:16px;overflow:hidden;border:1px solid var(--line);background:rgba(18,23,53,.7);border-top:3px solid var(--cc,var(--line))}
+.sample img{width:100%;aspect-ratio:1;object-fit:cover;display:block;background:#0b0f28}
+.sample div{padding:10px 12px}
+.sample b{display:block;font:700 18px var(--disp);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.sample b.none{color:var(--dim);font-weight:600}
+.sample small{display:block;font-size:14px;color:var(--dim)}
+.sample .tag{color:var(--cc);font:600 14px var(--disp)}
+.bioempty{grid-column:1/-1;text-align:center;color:var(--dim);padding:40px 20px;font-size:18px}
+.bioempty svg{width:120px;height:120px;color:var(--bio);display:block;margin:0 auto 14px;filter:drop-shadow(0 0 18px rgba(155,225,93,.5))}
+#sheet{position:fixed;inset:0;z-index:7;display:none;place-items:center;background:rgba(5,7,26,.78);padding:calc(env(safe-area-inset-top) + 20px) 20px calc(env(safe-area-inset-bottom) + 20px)}
+#sheet.on{display:grid}
+.sbox{width:min(1040px,100%);max-height:100%;overflow:auto;display:grid;grid-template-columns:minmax(0,1fr) minmax(300px,1fr);gap:22px;background:#151b45;border:2px solid var(--bio);border-radius:22px;padding:22px;box-shadow:0 0 50px rgba(155,225,93,.25)}
+.sphoto{position:relative;border-radius:16px;overflow:hidden;background:#0b0f28;align-self:start}
+.sphoto img{width:100%;display:block;max-height:70vh;object-fit:contain}
+.scanline{position:absolute;left:0;right:0;height:4px;background:#b8ff7a;box-shadow:0 0 18px 6px rgba(155,225,93,.7);top:0;display:none}
+.scanning .scanline{display:block;animation:scan 1.6s ease-in-out 1}
+.scanning .sphoto::after{content:"";position:absolute;inset:0;background:repeating-linear-gradient(0deg,rgba(155,225,93,.12) 0 1px,transparent 1px 22px),repeating-linear-gradient(90deg,rgba(155,225,93,.12) 0 1px,transparent 1px 22px)}
+@keyframes scan{from{top:0}to{top:calc(100% - 4px)}}
+.slabel{position:absolute;left:12px;bottom:12px;padding:6px 12px;border-radius:10px;background:rgba(8,12,40,.8);font:600 15px var(--disp);color:var(--bio)}
+.sform{display:grid;gap:14px;align-content:start}
+.sform h2{font-size:26px;color:var(--bio)}
+.sform textarea{min-height:140px;resize:vertical;font:17px/1.45 var(--body)}
+.sform .where{color:var(--dim);font-size:15px}
+.srow{display:flex;gap:10px;flex-wrap:wrap}
+.sform .done{flex:1;border-color:var(--bio);background:rgba(155,225,93,.18)}
+.sform .del{border-color:#ff6b6b;background:transparent;color:#ffb3b3}
+.sform .del.sure{background:#ff6b6b;color:#1a0f12}
+@media(max-width:760px){.sbox{grid-template-columns:minmax(0,1fr)}}
+</style>
+<section id="sheet" aria-label="Sample" role="dialog" aria-modal="true">
+  <div class="sbox" id="sbox">
+    <div class="sphoto"><img id="sImg" alt="Sample photo"><div class="scanline"></div><div class="slabel" id="sLabel" hidden></div></div>
+    <div class="sform">
+      <h2 id="sTitle">New sample</h2>
+      <label class="field" style="margin:0"><span>Name</span><input class="txt" id="sName" maxlength="40" placeholder="What is it called?" autocomplete="off" enterkeyhint="done"></label>
+      <div class="field" style="margin:0"><span>Category</span><div class="cats" id="sCats"></div></div>
+      <label class="field" style="margin:0"><span>Notes</span><textarea class="txt" id="sNotes" maxlength="2000" placeholder="Colour, smell, where it was found, what it does..."></textarea></label>
+      <div class="where" id="sWhere"></div>
+      <div class="srow"><button class="btn done" id="sDone">Done</button><button class="btn del" id="sDel">Delete</button></div>
+    </div>
+  </div>
+</section>
 <div id="flash" aria-hidden="true"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -149,6 +254,7 @@ nav button[aria-current=true]{color:var(--ink);border-color:var(--c);background:
 .chip.far{background:rgba(255,138,92,.13);color:var(--status);border-color:rgba(255,138,92,.4)}
 .hint{color:var(--dim);margin:0;font-size:16px}
 .scanbox{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.facts dd.x{color:var(--status)}.facts dd small{display:block;font:600 12px var(--disp);color:var(--status);opacity:.85}
 .scanfacts{margin-top:8px}.scanfacts dd{font-size:16px}
 .hints{margin:10px 0 0;padding-left:20px;color:var(--ency);font-size:16px}.hints li{margin:2px 0}
 .warn{color:var(--status);margin:12px 0 0;font-size:16px}
@@ -233,12 +339,13 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 <script src="data/entries.js"></script>
 <script src="lib/three.min.js"></script>
 <script src="js/planet3d.js"></script>
+<script src="js/cockpit.js"></script>
 <script>
 {
 const STATIONS=[
  {id:'nav',name:'Navigation',icon:'<circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="m9.5 14.5 1.5-5 5-1.5-1.5 5z"/>'},
  {id:'ency',name:'Encyclopedia',icon:'<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 1h13v-3"/><path d="M9 8h6M9 11h4"/>'},
- {id:'bio',name:'Bio lab',line:'Photograph samples and write down what you find, from stage 4. Start collecting leaves and berries now.',icon:'<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 15c2-2 4 1 8-1"/>'},
+ {id:'bio',name:'Bio lab',icon:'<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 15c2-2 4 1 8-1"/>'},
  {id:'status',name:'Ship status',icon:'<path d="M4 16a8 8 0 1 1 16 0"/><path d="m12 16 4-5"/><circle cx="12" cy="16" r="1.5"/><path d="M4 20h16"/>'},
  {id:'log',name:"Ship's log",line:'Voice recorder for ship\u2019s log entries comes online in stage 6.',icon:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'},
  {id:'comms',name:'Comms',line:'Ship-to-ship voice messages come online in stage 7.',icon:'<path d="M12 12v9"/><circle cx="12" cy="10" r="2"/><path d="M7.8 5.8a6 6 0 0 0 0 8.4M16.2 5.8a6 6 0 0 1 0 8.4M5 3a10 10 0 0 0 0 14M19 3a10 10 0 0 1 0 14"/>'},
@@ -257,14 +364,16 @@ const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60
 const minsLabel=m=>{const s=Math.round(m*60);return s<60?`${s} s`:`${Math.floor(s/60)} min ${String(s%60).padStart(2,'0')} s`};
 const isPhen=b=>!!PHEN[b.kind];
 const WD=window.SQ_WORLDS||{};
+const xtreme=r=>{const v=String(r[1]);if(r[0]==='Temperature'){const n=(v.match(/-?\d+/g)||[]).map(Number);return n.some(x=>x>100||x<-100)}if(r[0]==='Pressure'){const n=parseFloat(v);return /million|crush/i.test(v)||n>=5}return false};
+const presLabel=p=>p===undefined?'Unknown':typeof p==='string'?p:p===0?'None (vacuum)':`${p} \u00d7 Earth`;
 function scanHTML(id){
   const w=WD[id];if(!w)return '';
-  const rows=w.facts?w.facts:[['Temperature',`${w.t[0]} to ${w.t[1]} \u00b0C`],['Gravity',`${w.g} \u00d7 Earth`],['Atmosphere',w.atm],['Day length',w.day]];
-  return `<div class="scanbox"><div class="kind">Long-range scan</div><dl class="facts scanfacts">${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>${w.hints?.length?`<ul class="hints">${w.hints.map(h=>`<li>${esc(h)}</li>`).join('')}</ul>`:''}</div>`;
+  const rows=w.facts?w.facts:[['Temperature',`${w.t[0]} to ${w.t[1]} \u00b0C`],['Gravity',`${w.g} \u00d7 Earth`],['Pressure',presLabel(w.p)],['Atmosphere',w.atm],['Day length',w.day]];
+  return `<div class="scanbox"><div class="kind">Long-range scan</div><dl class="facts scanfacts">${rows.map(r=>`<dt>${esc(r[0])}</dt><dd${xtreme(r)?' class="x"':''}>${esc(r[1])}${xtreme(r)?'<small>Extreme</small>':''}</dd>`).join('')}</dl>${w.hints?.length?`<ul class="hints">${w.hints.map(h=>`<li>${esc(h)}</li>`).join('')}</ul>`:''}</div>`;
 }
 
 /* ---------- state ---------- */
-const DEF={ship:'Rocinante',crew:['A','M','D'],shields:80,oxygen:95,fuel:100,station:'nav',sound:true,at:'haven',visited:['haven'],trip:null,harvest:null,sel:null};
+const DEF={ship:'Rocinante',crew:['A','M','D'],shields:80,oxygen:95,fuel:100,station:'nav',sound:true,at:'haven',visited:['haven'],trip:null,harvest:null,sel:null,pilot:'auto',categories:['Plant','Animal','Artifact','Unknown'],bioFilter:'All'};
 let S=Object.assign({},DEF);
 try{const raw=localStorage.getItem('sq.v1');if(raw)Object.assign(S,JSON.parse(raw))}catch(e){}
 const H=window.claude?.hot;
@@ -454,7 +563,7 @@ function renderSide(){
     el.innerHTML=`<div class="pane transit"><div class="kind">In transit to</div><h2>${esc(b.name)}</h2>
       <div class="count" id="count" aria-live="off">${mmss(left)}</div><div class="kind">until arrival</div>
       <div class="pbar"><i id="prog" style="width:0%"></i></div>
-      <p class="hint">The ship arrives when the timer reaches zero. All other stations still work during the flight.</p></div>
+      <p class="hint">The ship arrives when the timer reaches zero. All other stations still work during the flight.</p><button class="btn golink harv" data-mode="manual" style="border-color:var(--nav);background:rgba(92,200,255,.14)">Take manual control</button></div>
       <div class="pane">${harvesterHTML()}</div>`;
     updateLive();return;
   }
@@ -472,7 +581,7 @@ function renderSide(){
     card=`<div class="pane"><div class="kind">${esc(kind)}</div><h2>${esc(b.name)}</h2>${chip}
       <dl class="facts"><dt>Travel time</dt><dd>${minsLabel(m)}</dd><dt>Fuel needed</dt><dd>${Math.ceil(c)}%</dd><dt>Distance</dt><dd>${(m*1.4).toFixed(1)} light-years</dd></dl>
       ${why?`<p class="warn">${esc(why)}</p>`:''}
-      <button id="jump" ${why?'disabled':''} aria-label="Hold to jump to ${esc(b.name)}"><span>${why?'Jump unavailable':'Hold to jump'}</span>${why?'':'<small>Keep holding until the bar fills</small>'}</button>${scanHTML(b.id)}</div>`;
+      ${why?'':`<div class="pilot" role="group" aria-label="Flight mode"><button data-pilot="auto" aria-pressed="${S.pilot!=='manual'}">Autopilot<small>Watch the star map</small></button><button data-pilot="manual" aria-pressed="${S.pilot==='manual'}">Manual<small>Cockpit view</small></button></div>`}<button id="jump" ${why?'disabled':''} aria-label="Hold to jump to ${esc(b.name)}"><span>${why?'Jump unavailable':'Hold to jump'}</span>${why?'':'<small>Keep holding until the bar fills</small>'}</button>${scanHTML(b.id)}</div>`;
   }else{
     card=`<div class="pane"><h2>Plot a course</h2><p class="hint">Tap a planet on the map. The three nearest uncharted worlds show up, plus a faint long-range signal when one is in reach.</p></div>`;
   }
@@ -486,12 +595,12 @@ function orbStyle(b){
   if(isPhen(b))return 'background:radial-gradient(circle,#fff 0 8%,#9fb4ff 22%,rgba(122,140,255,.35) 45%,transparent 70%)';
   const [a,c]=sw(b);return `background:radial-gradient(circle at 35% 32%,${a},${c} 60%,#0b0f28)`;
 }
-function factRows(w){return w.facts?w.facts:w.t?[['Temperature',`${w.t[0]} to ${w.t[1]} \u00b0C`],['Gravity',`${w.g} \u00d7 Earth`],['Atmosphere',w.atm],['Day length',w.day]]:[]}
+function factRows(w){return w.facts?w.facts:w.t?[['Temperature',`${w.t[0]} to ${w.t[1]} \u00b0C`],['Gravity',`${w.g} \u00d7 Earth`],['Pressure',presLabel(w.p)],['Atmosphere',w.atm],['Day length',w.day]]:[]}
 function cards(list,c){return `<div class="cards">${list.map(([n,d])=>`<div class="card" style="--c:${c}"><b>${esc(n)}</b><p>${esc(d)}</p></div>`).join('')}</div>`}
 function detailHTML(id){
   const b=BODY[id],w=WD[id]||{},e=ENT[id]||{},v=S.visited.includes(id);
   const chip=id===S.at&&!S.trip?'<span class="chip v">Ship is here</span>':v?'<span class="chip v">Visited</span>':'<span class="chip">Uncharted</span>';
-  let h=`<div class="ehero"><div class="eviz" id="eviz"></div><div><div class="kind">${esc(w.type||'')}</div><h2>${esc(b.name)}</h2>${chip}<dl class="facts">${factRows(w).map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></div></div>`;
+  let h=`<div class="ehero"><div class="eviz" id="eviz"></div><div><div class="kind">${esc(w.type||'')}</div><h2>${esc(b.name)}</h2>${chip}<dl class="facts">${factRows(w).map(r=>`<dt>${esc(r[0])}</dt><dd${xtreme(r)?' class="x"':''}>${esc(r[1])}${xtreme(r)?'<small>Extreme</small>':''}</dd>`).join('')}</dl></div></div>`;
   if(!v){
     h+=`${w.hints?.length?`<div class="sect">Sensor notes</div><ul class="hints">${w.hints.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<p class="empty">Visit ${esc(b.name)} to complete this entry.</p>`;
     return h;
@@ -523,6 +632,88 @@ function renderEncy(){
   mountViz();
 }
 addEventListener('resize',()=>{if(S.station==='ency')window.Planet3D?.resize()});
+
+/* ---------- bio lab ---------- */
+const DB=(()=>{let db=null,mem=null;
+  const open=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('spacequest',1);r.onupgradeneeded=()=>r.result.createObjectStore('samples',{keyPath:'id'});r.onsuccess=()=>ok(db=r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
+  async function tx(mode,fn){if(!db)await open();return new Promise((ok,no)=>{const t=db.transaction('samples',mode),req=fn(t.objectStore('samples'));t.oncomplete=()=>ok(req&&req.result);t.onerror=()=>no(t.error)})}
+  async function safe(fn,fb){if(mem)return fb();try{return await fn()}catch(e){mem=mem||new Map();return fb()}}
+  return{
+    all:()=>safe(()=>tx('readonly',s=>s.getAll()),()=>[...mem.values()]),
+    put:o=>safe(()=>tx('readwrite',s=>s.put(o)),()=>mem.set(o.id,o)),
+    del:id=>safe(()=>tx('readwrite',s=>s.delete(id)),()=>mem.delete(id)),
+    get memOnly(){return !!mem}
+  };
+})();
+let samples=[],samplesLoaded=false,cur=null,curURL=null;
+const CATC={Plant:'#9be15d',Animal:'#ff8a5c',Artifact:'#ffcc4d',Unknown:'#a3abdb'},EXTRA=['#c69bff','#ff7ab8','#4fe0c0','#5cc8ff'];
+const catColor=c=>CATC[c]||EXTRA[Math.max(0,S.categories.indexOf(c)-4)%EXTRA.length];
+const camIcon='<path d="M4 8h3l2-3h6l2 3h3v11H4z"/><circle cx="12" cy="13" r="3.5"/>',picIcon='<rect x="3" y="5" width="18" height="14" rx="2"/><circle cx="8.5" cy="10" r="1.6"/><path d="m21 16-5-5-9 8"/>';
+async function loadSamples(){samples=(await DB.all()).sort((a,b)=>b.created-a.created);samplesLoaded=true}
+function fmtDate(t){return new Date(t).toLocaleDateString(undefined,{day:'numeric',month:'short'})}
+function catsBar(){
+  const all=['All',...S.categories];
+  return all.map(c=>`<button class="cat" data-filter="${esc(c)}" aria-pressed="${S.bioFilter===c}" style="--cc:${c==='All'?'var(--bio)':catColor(c)}">${c==='All'?'':'<i></i>'}${esc(c)}</button>`).join('')+
+    `<span class="newcat" id="newCatWrap"><button class="cat" data-newcat>+ New category</button></span>`;
+}
+function renderBio(){
+  const el=$('st-bio');
+  if(!samplesLoaded){el.innerHTML='';loadSamples().then(renderBio);return}
+  const list=S.bioFilter==='All'?samples:samples.filter(x=>x.category===S.bioFilter);
+  el.innerHTML=`<div class="biohead"><h2>Bio lab<small>${samples.length} sample${samples.length===1?'':'s'}</small></h2>
+    <label class="shoot">${svg(camIcon)}Take photo<input type="file" accept="image/*" capture="environment" data-photo aria-label="Take photo"></label>
+    <label class="shoot alt">${svg(picIcon)}Choose photo<input type="file" accept="image/*" data-photo aria-label="Choose photo"></label></div>
+  <div class="cats" id="bioCats">${catsBar()}</div>
+  <div class="samples">${list.length?list.map(x=>`<button class="sample" data-sample="${esc(x.id)}" style="--cc:${catColor(x.category)}"><img src="${x.thumb}" alt=""><div><b class="${x.name?'':'none'}">${esc(x.name||'Unnamed sample')}</b><span class="tag">${esc(x.category)}</span><small>${esc(x.placeName)} \u00b7 ${fmtDate(x.created)}</small></div></button>`).join(''):
+    `<div class="bioempty">${svg('<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 15c2-2 4 1 8-1"/>')}${samples.length?'No samples in this category yet.':'No samples yet. Take a photo of a leaf, a berry, a stone or anything interesting you find.'}</div>`}</div>
+  ${DB.memOnly?'<p class="note">Samples can\u2019t be stored in this preview, so they disappear on reload. The installed app keeps them.</p>':''}`;
+}
+function loadImg(file){return new Promise((ok,no)=>{const u=URL.createObjectURL(file),im=new Image();im.onload=()=>{ok(im);setTimeout(()=>URL.revokeObjectURL(u),1000)};im.onerror=no;im.src=u})}
+function shrink(im,max,q){const k=Math.min(1,max/Math.max(im.naturalWidth,im.naturalHeight)),c=document.createElement('canvas');c.width=Math.round(im.naturalWidth*k);c.height=Math.round(im.naturalHeight*k);c.getContext('2d').drawImage(im,0,0,c.width,c.height);return c}
+async function addPhoto(file){
+  if(!file)return;
+  let im;try{im=await loadImg(file)}catch(e){toast('That photo could not be opened. Try another one.');return}
+  const big=shrink(im,1280),th=shrink(im,360);
+  const blob=await new Promise(r=>big.toBlob(r,'image/jpeg',.82));
+  const placeId=S.trip?null:S.at;
+  const x={id:'s'+Date.now().toString(36)+Math.random().toString(36).slice(2,6),created:Date.now(),photo:blob,thumb:th.toDataURL('image/jpeg',.75),name:'',category:'Unknown',notes:'',place:placeId,placeName:placeId?BODY[placeId].name:'In transit'};
+  await DB.put(x);samples.unshift(x);
+  openSample(x,true);
+}
+function sheetCats(){$('sCats').innerHTML=S.categories.map(c=>`<button class="cat" data-scat="${esc(c)}" aria-pressed="${cur.category===c}" style="--cc:${catColor(c)}"><i></i>${esc(c)}</button>`).join('')+'<span class="newcat" id="sNewWrap"><button class="cat" data-newcat="sheet">+ New category</button></span>'}
+function openSample(x,fresh){
+  cur=x;if(curURL)URL.revokeObjectURL(curURL);
+  curURL=x.photo?URL.createObjectURL(x.photo):null;$('sImg').src=curURL||x.thumb;
+  $('sTitle').textContent=fresh?'New sample logged':'Sample';
+  $('sName').value=x.name;$('sNotes').value=x.notes;
+  $('sWhere').textContent=`Found on ${x.placeName} \u00b7 ${new Date(x.created).toLocaleString(undefined,{day:'numeric',month:'short',hour:'2-digit',minute:'2-digit'})}`;
+  $('sDel').classList.remove('sure');$('sDel').textContent='Delete';
+  sheetCats();$('sheet').classList.add('on');
+  const lab=$('sLabel'),box=$('sbox');
+  if(fresh){box.classList.remove('scanning');void box.offsetWidth;box.classList.add('scanning');lab.hidden=false;lab.textContent='Logging sample...';play('compute',.35);
+    setTimeout(()=>{box.classList.remove('scanning');lab.textContent='Sample logged';play('confirm',.7);setTimeout(()=>lab.hidden=true,1800)},1650)}
+  else{box.classList.remove('scanning');lab.hidden=true;play('tap')}
+}
+let saveT;function saveCur(){clearTimeout(saveT);saveT=setTimeout(()=>{if(cur)DB.put(cur)},300)}
+function closeSheet(){if(cur){clearTimeout(saveT);DB.put(cur)}$('sheet').classList.remove('on');cur=null;if(curURL){URL.revokeObjectURL(curURL);curURL=null}if(S.station==='bio')renderBio()}
+function newCatForm(wrap,where){wrap.innerHTML=`<input id="newCatIn" maxlength="20" placeholder="Category name" enterkeyhint="done" autocomplete="off"><button class="cat" data-addcat="${where}" style="--cc:var(--bio)" aria-pressed="true">Add</button>`;$('newCatIn').focus()}
+function addCat(where){
+  const v=($('newCatIn')?.value||'').trim();if(!v)return;
+  const name=v.charAt(0).toUpperCase()+v.slice(1);
+  if(!S.categories.some(c=>c.toLowerCase()===name.toLowerCase())){S.categories.push(name);save();play('confirm',.6)}
+  if(where==='sheet'&&cur){cur.category=S.categories.find(c=>c.toLowerCase()===name.toLowerCase());saveCur();sheetCats()}else{$('bioCats').innerHTML=catsBar()}
+}
+$('screen').addEventListener('change',e=>{const f=e.target.closest('[data-photo]');if(f){const file=f.files&&f.files[0];f.value='';addPhoto(file)}});
+$('sheet').addEventListener('click',e=>{
+  if(e.target.id==='sheet'||e.target.id==='sDone'){play('tab',.7);closeSheet();return}
+  if(e.target.id==='sDel'){const d=$('sDel');if(!d.classList.contains('sure')){d.classList.add('sure');d.textContent='Tap again to delete';play('deny',.6);return}
+    const id=cur.id;DB.del(id);samples=samples.filter(x=>x.id!==id);cur=null;play('toggle');closeSheet();return}
+  const sc=e.target.closest('[data-scat]');if(sc&&cur){cur.category=sc.dataset.scat;saveCur();play('tap');sheetCats();return}
+  const nc=e.target.closest('[data-newcat]');if(nc){newCatForm($('sNewWrap'),'sheet');return}
+  const ac=e.target.closest('[data-addcat]');if(ac){addCat('sheet');return}
+});
+$('sheet').addEventListener('input',e=>{if(!cur)return;if(e.target.id==='sName')cur.name=e.target.value;if(e.target.id==='sNotes')cur.notes=e.target.value;saveCur()});
+$('sheet').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='newCatIn'){e.preventDefault();addCat('sheet')}else if(e.key==='Enter'&&e.target.id==='sName')e.target.blur()});
 
 /* ---------- status station ---------- */
 function gauge(val,color,label,unit,id){
@@ -562,6 +753,7 @@ function show(id){
   if(id==='nav'){renderSide();requestAnimationFrame(renderMap)}
   if(id==='status')renderStatus();
   if(id==='ency')renderEncy();else window.Planet3D?.stop();
+  if(id==='bio')renderBio();
 }
 function renderAll(){renderHeader();renderSide();renderMap();if(S.station==='status')renderStatus()}
 
@@ -578,6 +770,10 @@ function updateLive(){
     const left=S.trip.arr-Date.now(),p=clamp(1-left/(S.trip.arr-S.trip.dep),0,1);
     $('where').textContent=`To ${BODY[S.trip.to].name} \u00b7 ${mmss(left)}`;
     const c=$('count');if(c)c.textContent=mmss(left);
+    if(cpOn){$('cpEta').textContent=mmss(left);$('cpProg').style.width=(p*100)+'%';window.Cockpit?.setProgress(p);
+      $('cpSpeed').textContent=(.9+Math.sin(Date.now()/900)*.03+(left<8000?-(1-left/8000)*.6:0)).toFixed(2)+' c';
+      $('cpFuel').style.width=f+'%';$('cpFuelT').textContent=Math.floor(f)+'%';
+      $('cpSh').style.width=S.shields+'%';$('cpShT').textContent=S.shields+'%';$('cpOx').style.width=S.oxygen+'%';$('cpOxT').textContent=S.oxygen+'%'}
     const pr=$('prog');if(pr)pr.style.width=(p*100)+'%';
     const sp=shipPos(),m=$('shipMark');if(m){const a=BODY[S.trip.from],b=BODY[S.trip.to],ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;m.setAttribute('transform',`translate(${sp.x} ${sp.y}) rotate(${ang})`);const tr=$('trail');if(tr){tr.setAttribute('x2',sp.x);tr.setAttribute('y2',sp.y)}}
   }else $('where').textContent=`At ${BODY[S.at].name}`;
@@ -594,6 +790,29 @@ function tick(){
 }
 setInterval(tick,250);
 
+/* ---------- cockpit ---------- */
+let cpOn=false,alertT;
+function cpAlert(msg){const a=$('cpAlert');a.textContent=msg;a.classList.add('on');clearTimeout(alertT);alertT=setTimeout(()=>a.classList.remove('on'),2200)}
+function cpEvent(kind,close){
+  if(kind==='rock'){if(close){play('flash',.45,1.7);cpAlert('Meteor! Close pass')}else play('flash',.15,2)}
+  else if(kind==='wreck'){play('beep',.5,.8);cpAlert('Old satellite wreck ahead')}
+  else if(kind==='ship'){play('charge',.3,1.7);cpAlert('Ship passing. Wave hello!')}
+}
+function openCockpit(){
+  if(!S.trip||!window.Cockpit)return;
+  cpOn=true;$('cockpit').classList.add('on');$('cpDest').textContent=`Destination: ${BODY[S.trip.to].name}`;
+  Cockpit.start($('cpView'),cpEvent);updateLive();
+}
+function closeCockpit(){cpOn=false;$('cockpit').classList.remove('on');window.Cockpit?.stop()}
+function setMode(m){if(!S.trip)return;S.trip.mode=m;S.pilot=m;save();play('toggle');if(m==='manual')openCockpit();else closeCockpit();renderSide()}
+$('cpAuto').addEventListener('click',()=>setMode('auto'));
+for(const [id,v] of [['cpL',-1],['cpR',1]]){
+  const el=$(id);
+  el.addEventListener('pointerdown',e=>{e.preventDefault();window.Cockpit?.steer(v);play('tick',.5,.6)});
+  for(const ev of ['pointerup','pointercancel','pointerleave'])el.addEventListener(ev,()=>window.Cockpit?.steer(0));
+}
+addEventListener('resize',()=>{if(cpOn)window.Cockpit?.resize()});
+
 /* ---------- actions ---------- */
 function startHarvest(){if(S.trip||fuelNow()>=99.5)return;S.harvest={start:Date.now(),fuel0:fuelNow()};save();play('toggle');harvSound(true)}
 function stopHarvest(){if(!S.harvest)return;S.fuel=fuelNow();S.harvest=null;save();harvSound(false)}
@@ -601,18 +820,19 @@ async function launch(id){
   if(busy)return;busy=true;
   stopHarvest();
   const m=tripMins(S.at,id),now=Date.now();
-  S.trip={from:S.at,to:id,dep:now+2600,arr:now+2600+m*60000,cost:costOf(m),fuel0:S.fuel};S.sel=null;save();
+  S.trip={from:S.at,to:id,dep:now+2600,arr:now+2600+m*60000,cost:costOf(m),fuel0:S.fuel,mode:S.pilot==='manual'?'manual':'auto'};S.sel=null;save();
   $('app').classList.add('jumping');play('flash',.9);
   if(!still)await rampWarp(1,2200);else await sleep(300);
   await flash();
   renderSide();renderMap();
   if(!still)await rampWarp(.1,1400);else warp=0;
   $('app').classList.remove('jumping');busy=false;
+  if(S.trip?.mode==='manual')openCockpit();
   toast(`Jump complete. Arriving at ${BODY[id].name} in ${minsLabel(m)}`);
 }
 async function arrive(animate){
   if(busy)return;busy=true;
-  const id=S.trip.to;
+  const id=S.trip.to;closeCockpit();
   S.fuel=Math.max(0,S.trip.fuel0-S.trip.cost);S.at=id;if(!S.visited.includes(id))S.visited.push(id);S.trip=null;S.sel=null;lastBeep=-1;save();
   if(animate){
     $('app').classList.add('jumping');play('arrive');
@@ -633,6 +853,12 @@ $('mapsvg').addEventListener('click',e=>{
   play('tap');save();renderSide();renderMap();
 });
 $('screen').addEventListener('click',e=>{
+  const sm=e.target.closest('[data-sample]');if(sm){const x=samples.find(y=>y.id===sm.dataset.sample);if(x)openSample(x,false);return}
+  const bf=e.target.closest('[data-filter]');if(bf){S.bioFilter=bf.dataset.filter;save();play('tap');renderBio();return}
+  const bn=e.target.closest('#bioCats [data-newcat]');if(bn){newCatForm($('newCatWrap'),'bar');return}
+  const ba=e.target.closest('#bioCats [data-addcat]');if(ba){addCat('bar');return}
+  const pb=e.target.closest('[data-pilot]');if(pb){S.pilot=pb.dataset.pilot;save();play('toggle');renderSide();return}
+  const md=e.target.closest('[data-mode]');if(md){setMode(md.dataset.mode);return}
   const ei=e.target.closest('[data-e]');if(ei){S.encySel=ei.dataset.e;save();play('tap');renderEncy();$('edetail').scrollTop=0;return}
   const ge=e.target.closest('[data-goency]');if(ge){S.encySel=ge.dataset.goency;save();play('tab',.8);show('ency');return}
   const hv=e.target.closest('[data-harv]');
@@ -671,7 +897,7 @@ $('screen').addEventListener('input',e=>{
   if(t.dataset.i){S.crew[+t.dataset.i]=t.value;save();renderHeader();const d=t.previousElementSibling;d.textContent=(t.value||'?').slice(0,2)}
 });
 $('screen').addEventListener('change',e=>{if(e.target.classList.contains('txt'))play('confirm',.7)});
-$('screen').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('txt'))e.target.blur()});
+$('screen').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='newCatIn'){e.preventDefault();addCat('bar');return}if(e.key==='Enter'&&e.target.classList.contains('txt'))e.target.blur()});
 
 /* ---------- power on ---------- */
 function openConsole(){
@@ -693,6 +919,7 @@ async function powerOn(){
   if(!still){for(let k=0;k<=20;k++){warp=Math.sin(k/20*Math.PI)*.4;await sleep(30)}warp=0}
   await sleep(still?50:350);
   openConsole();if(S.sound)hum(true);if(S.harvest)harvSound(true);play('confirm',.6);
+  if(S.trip?.mode==='manual'&&S.trip.arr>Date.now())openCockpit();
   if(S.trip&&S.trip.arr<=Date.now())arrive(true);
 }
 $('power').addEventListener('click',powerOn);
