@@ -148,6 +148,9 @@ nav button[aria-current=true]{color:var(--ink);border-color:var(--c);background:
 .chip.v{background:rgba(155,225,93,.13);color:var(--bio);border-color:rgba(155,225,93,.4)}
 .chip.far{background:rgba(255,138,92,.13);color:var(--status);border-color:rgba(255,138,92,.4)}
 .hint{color:var(--dim);margin:0;font-size:16px}
+.scanbox{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
+.scanfacts{margin-top:8px}.scanfacts dd{font-size:16px}
+.hints{margin:10px 0 0;padding-left:20px;color:var(--ency);font-size:16px}.hints li{margin:2px 0}
 .warn{color:var(--status);margin:12px 0 0;font-size:16px}
 #jump{position:relative;width:100%;min-height:72px;margin-top:16px;border-radius:16px;border:3px solid var(--nav);background:#0f1435;font:700 22px var(--disp);overflow:hidden;--h:0}
 #jump::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(92,200,255,.55),rgba(92,200,255,.25));transform-origin:left;transform:scaleX(var(--h))}
@@ -196,12 +199,13 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 </style>
 
 <script src="data/universe.js"></script>
+<script src="data/worlds.js"></script>
 <script>
 {
 const STATIONS=[
  {id:'nav',name:'Navigation',icon:'<circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="m9.5 14.5 1.5-5 5-1.5-1.5 5z"/>'},
  {id:'ency',name:'Encyclopedia',line:'Planet records load once the first worlds are charted in stage 3.',icon:'<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 1h13v-3"/><path d="M9 8h6M9 11h4"/>'},
- {id:'bio',name:'Bio lab',line:'Sample scanner arrives in stage 4. Start collecting leaves and berries now.',icon:'<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 15c2-2 4 1 8-1"/>'},
+ {id:'bio',name:'Bio lab',line:'Photograph samples and write down what you find, from stage 4. Start collecting leaves and berries now.',icon:'<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 15c2-2 4 1 8-1"/>'},
  {id:'status',name:'Ship status',icon:'<path d="M4 16a8 8 0 1 1 16 0"/><path d="m12 16 4-5"/><circle cx="12" cy="16" r="1.5"/><path d="M4 20h16"/>'},
  {id:'log',name:"Ship's log",line:'Voice recorder for ship\u2019s log entries comes online in stage 6.',icon:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'},
  {id:'comms',name:'Comms',line:'Ship-to-ship voice messages come online in stage 7.',icon:'<path d="M12 12v9"/><circle cx="12" cy="10" r="2"/><path d="M7.8 5.8a6 6 0 0 0 0 8.4M16.2 5.8a6 6 0 0 1 0 8.4M5 3a10 10 0 0 0 0 14M19 3a10 10 0 0 1 0 14"/>'},
@@ -219,6 +223,12 @@ const sleep=ms=>new Promise(r=>setTimeout(r,ms));
 const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
 const minsLabel=m=>{const s=Math.round(m*60);return s<60?`${s} s`:`${Math.floor(s/60)} min ${String(s%60).padStart(2,'0')} s`};
 const isPhen=b=>!!PHEN[b.kind];
+const WD=window.SQ_WORLDS||{};
+function scanHTML(id){
+  const w=WD[id];if(!w)return '';
+  const rows=w.facts?w.facts:[['Temperature',`${w.t[0]} to ${w.t[1]} \u00b0C`],['Gravity',`${w.g} \u00d7 Earth`],['Atmosphere',w.atm],['Day length',w.day]];
+  return `<div class="scanbox"><div class="kind">Long-range scan</div><dl class="facts scanfacts">${rows.map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl>${w.hints?.length?`<ul class="hints">${w.hints.map(h=>`<li>${esc(h)}</li>`).join('')}</ul>`:''}</div>`;
+}
 
 /* ---------- state ---------- */
 const DEF={ship:'Rocinante',crew:['A','M','D'],shields:80,oxygen:95,fuel:100,station:'nav',sound:true,at:'haven',visited:['haven'],trip:null,harvest:null,sel:null};
@@ -255,7 +265,7 @@ function visibleSet(){
 }
 
 /* ---------- sound ---------- */
-let ctx,master,humSrc,humGain,harvSrc,chargeSnd;const buf={};
+let ctx,master,humSrc,humGain=null,harvSrc,chargeSnd;const buf={};
 const NAMES=['tap','tab','toggle','confirm','tick','boot','compute','power','hum','charge','flash','arrive','harvest','beep','deny'];
 async function loadSounds(){
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
@@ -270,16 +280,23 @@ function play(n,vol=1,rate=1){
 function fadeOut(h,t=.3){if(!h||!ctx)return;try{h.g.gain.cancelScheduledValues(ctx.currentTime);h.g.gain.setValueAtTime(h.g.gain.value,ctx.currentTime);h.g.gain.linearRampToValueAtTime(0,ctx.currentTime+t);h.s.stop(ctx.currentTime+t+.05)}catch(e){}}
 function loop(n,vol){
   if(!ctx||!buf[n])return null;
-  const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=buf[n];s.loop=true;s.loopStart=.08;s.loopEnd=buf[n].duration-.08;g.gain.value=0;s.connect(g).connect(master);s.start(0,.08);g.gain.linearRampToValueAtTime(vol,ctx.currentTime+1.2);
+  const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=buf[n];s.loop=true;s.loopStart=.08;s.loopEnd=buf[n].duration-.08;g.gain.value=0;s.connect(g).connect(master);s.start(0,.08);g.gain.setValueAtTime(0,ctx.currentTime);g.gain.linearRampToValueAtTime(vol,ctx.currentTime+1.2);
   return {s,g};
 }
 function hum(on){
-  if(on&&!humSrc)humSrc=loop('hum',.22);
+  if(on&&!humSrc){humSrc=loop('hum',S.harvest?.06:.22);humGain=humSrc&&humSrc.g}
   if(!on&&humSrc){fadeOut(humSrc,.6);humSrc=null}
 }
+function duckHum(level){if(!humGain||!ctx)return;humGain.gain.cancelScheduledValues(ctx.currentTime);humGain.gain.setValueAtTime(humGain.gain.value,ctx.currentTime);humGain.gain.linearRampToValueAtTime(level,ctx.currentTime+.6)}
+let lastTen=-1;
 function harvSound(on){
-  if(on&&!harvSrc&&S.sound)harvSrc=loop('harvest',.35);
-  if(!on&&harvSrc){fadeOut(harvSrc,.5);harvSrc=null}
+  if(on&&!harvSrc){harvSrc=loop('harvest',.95);play('arrive',.5,.7);duckHum(.06);lastTen=Math.floor(fuelNow()/10)}
+  if(!on&&harvSrc){fadeOut(harvSrc,.5);harvSrc=null;duckHum(.22)}
+}
+function harvPitch(f){
+  if(!harvSrc||!ctx)return;
+  try{harvSrc.s.playbackRate.setTargetAtTime(.7+f/100*.7,ctx.currentTime,.4)}catch(e){}
+  const ten=Math.floor(f/10);if(ten>lastTen){lastTen=ten;play('beep',.4,.7+ten*.06)}
 }
 const soundIcon=on=>svg(on?'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>':'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/>');
 
@@ -394,7 +411,7 @@ function renderSide(){
   if(S.sel&&BODY[S.sel]&&S.sel!==S.at){
     const b=BODY[S.sel],m=tripMins(S.at,b.id),c=costOf(m),f=fuelNow(),v=S.visited.includes(b.id);
     const {signal}=visibleSet(),inRange=m<=RANGE;
-    const kind=isPhen(b)?PHEN[b.kind]:b.kind==='base'?'Starbase':v?'Charted world':'Uncharted world';
+    const kind=(WD[b.id]?.type||'Unknown')+(isPhen(b)||b.kind==='base'?'':v?' \u00b7 visited':' \u00b7 uncharted');
     const chip=!inRange?'<span class="chip far">Out of range</span>':v?'<span class="chip v">Visited</span>':b.id===signal?'<span class="chip">Long-range signal</span>':'<span class="chip">Not yet visited</span>';
     const enough=f>=c-0.01;
     let why='';
@@ -403,11 +420,11 @@ function renderSide(){
     card=`<div class="pane"><div class="kind">${esc(kind)}</div><h2>${esc(b.name)}</h2>${chip}
       <dl class="facts"><dt>Travel time</dt><dd>${minsLabel(m)}</dd><dt>Fuel needed</dt><dd>${Math.ceil(c)}%</dd><dt>Distance</dt><dd>${(m*1.4).toFixed(1)} light-years</dd></dl>
       ${why?`<p class="warn">${esc(why)}</p>`:''}
-      <button id="jump" ${why?'disabled':''} aria-label="Hold to jump to ${esc(b.name)}"><span>${why?'Jump unavailable':'Hold to jump'}</span>${why?'':'<small>Keep holding until the bar fills</small>'}</button></div>`;
+      <button id="jump" ${why?'disabled':''} aria-label="Hold to jump to ${esc(b.name)}"><span>${why?'Jump unavailable':'Hold to jump'}</span>${why?'':'<small>Keep holding until the bar fills</small>'}</button>${scanHTML(b.id)}</div>`;
   }else{
     card=`<div class="pane"><h2>Plot a course</h2><p class="hint">Tap a planet on the map. The three nearest uncharted worlds show up, plus a faint long-range signal when one is in reach.</p></div>`;
   }
-  el.innerHTML=`<div class="pane"><div class="kind">Docked at</div><h2>${esc(here.name)}</h2></div>${card}<div class="pane">${harvesterHTML()}</div>`;
+  el.innerHTML=`${card}<div class="pane"><div class="kind">Docked at \u00b7 ${esc(WD[here.id]?.type||'')}</div><h2 style="font-size:22px;margin-bottom:12px">${esc(here.name)}</h2>${harvesterHTML()}</div>`;
 }
 
 /* ---------- status station ---------- */
@@ -455,6 +472,7 @@ function updateLive(){
   $('fuelMini').style.width=f+'%';
   for(const e of document.querySelectorAll('[data-fuel]'))e.style.width=f+'%';
   for(const e of document.querySelectorAll('[data-fuelpct]'))e.textContent=Math.floor(f)+'%';
+  if(S.harvest)harvPitch(f);
   if(S.harvest)for(const e of document.querySelectorAll('[data-harvsub]'))e.textContent=`Filling \u00b7 full in ${mmss((100-f)/100*HARVEST_S*1000)}`;
   const gf=$('gFuel');if(gf){const c=2*Math.PI*52*.75;gf.setAttribute('stroke-dasharray',`${c*f/100} 999`);$('gFuelT').textContent=Math.floor(f)+'%'}
   if(S.trip){
@@ -508,7 +526,7 @@ async function arrive(animate){
 
 /* ---------- events ---------- */
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.id===S.station)return;play('tab',.8);show(b.dataset.id)});
-$('sound').addEventListener('click',()=>{S.sound=!S.sound;save();play('toggle');hum(S.sound);if(!S.sound)harvSound(false);else if(S.harvest)harvSound(true);renderHeader()});
+$('sound').addEventListener('click',()=>{S.sound=!S.sound;save();play('toggle');hum(S.sound);renderHeader()});
 $('mapsvg').addEventListener('click',e=>{
   const g=e.target.closest('.body');if(!g||S.trip)return;
   const id=g.dataset.id;if(id===S.at){S.sel=null}else S.sel=id;
