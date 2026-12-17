@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>SpaceQuest</title>
-<meta name="claude:search" content="SpaceQuest is a starship console for kids' pretend play about space travel, built for iPad. Tap Power on ship to boot the console, then switch between seven ship stations such as navigation, bio lab and ship status. It looks like glowing ship hardware on a deep indigo hull, with a starfield and sound effects. Similar to a sci-fi bridge or cockpit control panel.">
+<meta name="claude:search" content="SpaceQuest is a starship console for kids' pretend play about space travel, built for iPad. Tap Power on ship to boot the console, then switch between seven ship stations such as a star map with real-time jumps between planets, a bio lab and ship status with fuel and a hydrogen harvester. It looks like glowing ship hardware on a deep indigo hull, with a starfield, light-speed jumps and sound effects. Similar to a sci-fi bridge or cockpit control panel.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -25,6 +25,7 @@ body{margin:0;background:var(--hull);color:var(--ink);font:17px/1.5 var(--body);
 h1,h2,h3{font-family:var(--disp);font-weight:700;line-height:1.05;margin:0}
 button,input{font:inherit;color:inherit}
 button{cursor:pointer;touch-action:manipulation}
+button:disabled{cursor:default}
 :focus-visible{outline:3px solid var(--acc);outline-offset:3px}
 #sky{position:fixed;inset:0;width:100%;height:100%;z-index:0}
 @media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
@@ -63,6 +64,7 @@ button{cursor:pointer;touch-action:manipulation}
 <style>
 #app{position:fixed;inset:0;z-index:2;display:grid;grid-template-rows:auto 1fr auto;padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 16px);gap:12px;opacity:0;pointer-events:none;transition:opacity .6s}
 #app.on{opacity:1;pointer-events:auto}
+#app.on.jumping{opacity:.06;pointer-events:none;transition:opacity .5s}
 header{display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap;padding:10px 18px;background:rgba(26,33,80,.82);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(6px)}
 #shipName{font-size:28px;margin-right:auto}
 #shipName small{display:block;font:600 14px var(--disp);color:var(--dim);margin-top:4px}
@@ -71,12 +73,14 @@ header{display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap;padding:10px
 .mini{display:flex;align-items:center;gap:10px;font:600 15px var(--disp);color:var(--dim)}
 .mini .bar{width:84px;height:10px;border-radius:6px;background:#0e1230;overflow:hidden}
 .mini .bar i{display:block;height:100%;background:var(--status);border-radius:6px}
+#where{font:600 15px var(--disp);color:var(--ink);padding:8px 12px;border-radius:12px;background:rgba(92,200,255,.12);border:1px solid rgba(92,200,255,.35);white-space:nowrap}
 #sound{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);display:grid;place-items:center}
 #sound svg{width:24px;height:24px}
 </style>
 <div id="app" aria-hidden="true">
 <header>
   <h1 id="shipName">Rocinante<small id="stardate">Stardate</small></h1>
+  <div id="where"></div>
   <div class="crew" id="crewChips" aria-label="Crew"></div>
   <div class="mini" aria-label="Fuel">Fuel <span class="bar"><i id="fuelMini" style="width:100%"></i></span></div>
   <button id="sound" aria-label="Engine sound on"></button>
@@ -91,7 +95,7 @@ main{position:relative;overflow:auto;border-radius:22px;background:rgba(20,26,64
 .soon svg{width:min(34vmin,220px);height:auto;color:var(--acc);filter:drop-shadow(0 0 22px color-mix(in srgb,var(--acc) 55%,transparent))}
 .soon h2{font-size:clamp(34px,5vw,48px);color:var(--acc)}
 .soon p{margin:0;color:var(--dim);max-width:34ch}
-.scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 4px);border-radius:22px}
+.scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 4px);border-radius:22px;z-index:3}
 </style>
 <main id="screen">
   <div class="scan" aria-hidden="true"></div>
@@ -107,6 +111,60 @@ nav button[aria-current=true]{color:var(--ink);border-color:var(--c);background:
 </style>
 <nav id="tabs" aria-label="Stations"></nav>
 </div>
+
+<style>
+#flash{position:fixed;inset:0;z-index:8;background:#dff3ff;opacity:0;pointer-events:none;transition:opacity .35s}
+#flash.on{opacity:.9;transition:opacity .08s}
+#toast{position:fixed;z-index:9;left:50%;top:calc(env(safe-area-inset-top) + 92px);transform:translate(-50%,-20px);opacity:0;pointer-events:none;padding:14px 22px;border-radius:16px;background:#0f1435;border:2px solid var(--nav);font:700 20px var(--disp);box-shadow:0 0 30px rgba(92,200,255,.4);transition:.35s;text-align:center;max-width:90vw}
+#toast.on{opacity:1;transform:translate(-50%,0)}
+</style>
+<div id="flash" aria-hidden="true"></div>
+<div id="toast" role="status" aria-live="polite"></div>
+
+<style>
+/* navigation station */
+#st-nav.on{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:18px;height:100%;padding:18px}
+.map{position:relative;border-radius:18px;background:radial-gradient(ellipse at 50% 50%,rgba(92,200,255,.08),rgba(10,14,40,.6) 70%);border:1px solid var(--line);overflow:hidden;min-height:320px}
+.map svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.map text{font-family:var(--disp);font-weight:600;fill:var(--ink);paint-order:stroke;stroke:#0d1130;stroke-width:.25px}
+.map .sub{fill:var(--dim);font-weight:500}
+.map .body{cursor:pointer}
+.map .sel-ring{fill:none;stroke:var(--nav);stroke-width:.18;stroke-dasharray:.5 .35;animation:spin 8s linear infinite;transform-box:fill-box;transform-origin:center}
+.map .sig{fill:none;stroke:var(--ency);stroke-width:.14;animation:sig 2.2s ease-out infinite;transform-box:fill-box;transform-origin:center}
+@keyframes sig{from{transform:scale(.6);opacity:1}to{transform:scale(1.8);opacity:0}}
+@keyframes spin{to{transform:rotate(360deg)}}
+.map .beams{animation:spin 1.6s linear infinite;transform-box:fill-box;transform-origin:center}
+.map .orbit{animation:spin 6s linear infinite;transform-box:fill-box;transform-origin:center}
+.legend{position:absolute;left:14px;bottom:12px;font:600 14px var(--disp);color:var(--dim);display:flex;gap:16px;flex-wrap:wrap;pointer-events:none}
+.legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
+.side{display:grid;align-content:start;gap:14px;overflow:auto}
+.side .pane{padding:18px}
+.side h2{font-size:26px;color:var(--ink);margin-bottom:4px}
+.kind{font:600 15px var(--disp);color:var(--dim)}
+.facts{display:grid;grid-template-columns:auto 1fr;gap:6px 16px;margin:14px 0 0;font-size:17px}
+.facts dt{color:var(--dim)}
+.facts dd{margin:0;font:700 18px var(--disp);text-align:right}
+.chip{display:inline-block;margin-top:10px;padding:4px 12px;border-radius:999px;font:600 14px var(--disp);background:rgba(255,204,77,.15);color:var(--ency);border:1px solid rgba(255,204,77,.4)}
+.chip.v{background:rgba(155,225,93,.13);color:var(--bio);border-color:rgba(155,225,93,.4)}
+.chip.far{background:rgba(255,138,92,.13);color:var(--status);border-color:rgba(255,138,92,.4)}
+.hint{color:var(--dim);margin:0;font-size:16px}
+.warn{color:var(--status);margin:12px 0 0;font-size:16px}
+#jump{position:relative;width:100%;min-height:72px;margin-top:16px;border-radius:16px;border:3px solid var(--nav);background:#0f1435;font:700 22px var(--disp);overflow:hidden;--h:0}
+#jump::before{content:"";position:absolute;inset:0;background:linear-gradient(90deg,rgba(92,200,255,.55),rgba(92,200,255,.25));transform-origin:left;transform:scaleX(var(--h))}
+#jump span{position:relative}
+#jump small{display:block;position:relative;font:500 14px var(--body);color:var(--dim)}
+#jump:disabled{border-color:var(--line);color:var(--dim)}
+.fuelrow{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;font:600 16px var(--disp)}
+.fbar{height:16px;border-radius:9px;background:#0e1230;overflow:hidden}
+.fbar i{display:block;height:100%;border-radius:9px;background:linear-gradient(90deg,#ff6b4a,var(--status))}
+.harv{width:100%;margin-top:14px}
+.harv.run{border-color:var(--comms);background:rgba(79,224,192,.15)}
+.transit{text-align:center}
+.transit .count{font:700 clamp(54px,8vw,84px)/1 var(--disp);margin:14px 0 6px;color:var(--nav);text-shadow:0 0 24px rgba(92,200,255,.5);font-variant-numeric:tabular-nums;touch-action:none}
+.pbar{height:12px;border-radius:7px;background:#0e1230;overflow:hidden;margin:12px 0}
+.pbar i{display:block;height:100%;background:var(--nav);border-radius:7px}
+@media(max-width:860px){#st-nav.on{grid-template-columns:minmax(0,1fr);height:auto}.map{height:56vh}}
+</style>
 
 <style>
 .status{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px}
@@ -131,52 +189,97 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 .crewlist{display:grid;gap:10px;margin:0 0 14px;padding:0;list-style:none}
 .crewlist li{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:10px;align-items:center}
 .crewlist .dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 18px var(--disp);background:var(--panel2);border:2px solid var(--line)}
-.btn{min-height:48px;padding:0 18px;border-radius:12px;border:2px solid var(--status);background:color-mix(in srgb,var(--status) 15%,transparent);font:600 17px var(--disp)}
+.btn{min-height:52px;padding:0 18px;border-radius:12px;border:2px solid var(--status);background:color-mix(in srgb,var(--status) 15%,transparent);font:600 17px var(--disp)}
+.btn:disabled{border-color:var(--line);background:transparent;color:var(--dim)}
 .rm{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:transparent;font-size:24px;line-height:1;color:var(--dim)}
 .note{color:var(--dim);font-size:15px;margin:10px 0 0}
 </style>
 
+<script src="data/universe.js"></script>
 <script>
 {
 const STATIONS=[
- {id:'nav',name:'Navigation',stage:2,line:'The star map and jump drive come online in stage 2.',icon:'<circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="m9.5 14.5 1.5-5 5-1.5-1.5 5z"/>'},
- {id:'ency',name:'Encyclopedia',stage:3,line:'Planet records load once the first worlds are charted in stage 3.',icon:'<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 1h13v-3"/><path d="M9 8h6M9 11h4"/>'},
- {id:'bio',name:'Bio lab',stage:4,line:'Sample scanner arrives in stage 4. Start collecting leaves and berries now.',icon:'<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 15c2-2 4 1 8-1"/>'},
- {id:'status',name:'Ship status',stage:1,icon:'<path d="M4 16a8 8 0 1 1 16 0"/><path d="m12 16 4-5"/><circle cx="12" cy="16" r="1.5"/><path d="M4 20h16"/>'},
- {id:'log',name:"Ship's log",stage:6,line:'Voice recorder for ship\u2019s log entries comes online in stage 6.',icon:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'},
- {id:'comms',name:'Comms',stage:7,line:'Ship-to-ship voice messages come online in stage 7.',icon:'<path d="M12 12v9"/><circle cx="12" cy="10" r="2"/><path d="M7.8 5.8a6 6 0 0 0 0 8.4M16.2 5.8a6 6 0 0 1 0 8.4M5 3a10 10 0 0 0 0 14M19 3a10 10 0 0 1 0 14"/>'},
- {id:'trans',name:'Translator',stage:7,line:'Alien phrase books unlock on worlds with civilizations, from stage 7.',icon:'<path d="M4 5h11v9H9l-4 3v-3H4z"/><path d="M14 9h6v8h-1v3l-3-3h-4v-3"/><path d="M7 8l2 3 2-3M8 11h2"/>'}
+ {id:'nav',name:'Navigation',icon:'<circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="m9.5 14.5 1.5-5 5-1.5-1.5 5z"/>'},
+ {id:'ency',name:'Encyclopedia',line:'Planet records load once the first worlds are charted in stage 3.',icon:'<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 1h13v-3"/><path d="M9 8h6M9 11h4"/>'},
+ {id:'bio',name:'Bio lab',line:'Sample scanner arrives in stage 4. Start collecting leaves and berries now.',icon:'<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 15c2-2 4 1 8-1"/>'},
+ {id:'status',name:'Ship status',icon:'<path d="M4 16a8 8 0 1 1 16 0"/><path d="m12 16 4-5"/><circle cx="12" cy="16" r="1.5"/><path d="M4 20h16"/>'},
+ {id:'log',name:"Ship's log",line:'Voice recorder for ship\u2019s log entries comes online in stage 6.',icon:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'},
+ {id:'comms',name:'Comms',line:'Ship-to-ship voice messages come online in stage 7.',icon:'<path d="M12 12v9"/><circle cx="12" cy="10" r="2"/><path d="M7.8 5.8a6 6 0 0 0 0 8.4M16.2 5.8a6 6 0 0 1 0 8.4M5 3a10 10 0 0 0 0 14M19 3a10 10 0 0 1 0 14"/>'},
+ {id:'trans',name:'Translator',line:'Alien phrase books unlock on worlds with civilizations, from stage 7.',icon:'<path d="M4 5h11v9H9l-4 3v-3H4z"/><path d="M14 9h6v8h-1v3l-3-3h-4v-3"/><path d="M7 8l2 3 2-3M8 11h2"/>'}
 ];
+const U=window.SQ_UNIVERSE||[];
+const BODY=Object.fromEntries(U.map(b=>[b.id,b]));
+const RANGE=15,TANK=25,HARVEST_S=120,PHEN={pulsar:'Pulsar',blackhole:'Black hole',nebula:'Nebula',binary:'Binary stars',comet:'Comet'};
 const $=id=>document.getElementById(id);
 const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
 const svg=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+const clamp=(v,a,b)=>Math.max(a,Math.min(b,v));
+const dist=(a,b)=>Math.hypot(a.x-b.x,a.y-b.y);
+const sleep=ms=>new Promise(r=>setTimeout(r,ms));
+const mmss=ms=>{const s=Math.max(0,Math.ceil(ms/1000));return `${Math.floor(s/60)}:${String(s%60).padStart(2,'0')}`};
+const minsLabel=m=>{const s=Math.round(m*60);return s<60?`${s} s`:`${Math.floor(s/60)} min ${String(s%60).padStart(2,'0')} s`};
+const isPhen=b=>!!PHEN[b.kind];
 
 /* ---------- state ---------- */
-const DEF={ship:'Rocinante',crew:['A','M','D'],shields:80,oxygen:95,fuel:100,station:'status',sound:true};
+const DEF={ship:'Rocinante',crew:['A','M','D'],shields:80,oxygen:95,fuel:100,station:'nav',sound:true,at:'haven',visited:['haven'],trip:null,harvest:null,sel:null};
 let S=Object.assign({},DEF);
 try{const raw=localStorage.getItem('sq.v1');if(raw)Object.assign(S,JSON.parse(raw))}catch(e){}
 const H=window.claude?.hot;
 if(H?.data&&H.data.ship)Object.assign(S,H.data);
+if(!BODY[S.at])S.at='haven';
+if(!Array.isArray(S.visited))S.visited=['haven'];
 let powered=!!H?.data?.powered;
 function save(){try{localStorage.setItem('sq.v1',JSON.stringify(S))}catch(e){}}
 H?.snapshot?.(()=>Object.assign({},S,{powered}));
 
+/* ---------- fuel and travel ---------- */
+function fuelNow(t=Date.now()){
+  if(S.trip){const p=clamp((t-S.trip.dep)/(S.trip.arr-S.trip.dep),0,1);return Math.max(0,S.trip.fuel0-S.trip.cost*p)}
+  if(S.harvest)return Math.min(100,S.harvest.fuel0+(t-S.harvest.start)/1000*100/HARVEST_S);
+  return S.fuel;
+}
+const tripMins=(a,b)=>dist(BODY[a],BODY[b]);
+const costOf=m=>m/TANK*100;
+function shipPos(t=Date.now()){
+  if(!S.trip)return BODY[S.at];
+  const a=BODY[S.trip.from],b=BODY[S.trip.to],p=clamp((t-S.trip.dep)/(S.trip.arr-S.trip.dep),0,1);
+  return {x:a.x+(b.x-a.x)*p,y:a.y+(b.y-a.y)*p};
+}
+function visibleSet(){
+  const hereId=S.trip?S.trip.from:S.at,here=BODY[hereId];
+  const unv=U.filter(b=>b.id!==hereId&&!S.visited.includes(b.id)).map(b=>({b,d:dist(here,b)})).filter(o=>o.d<=RANGE).sort((a,b)=>a.d-b.d);
+  const near=unv.slice(0,3).map(o=>o.b.id);
+  const rest=unv.slice(3);
+  const signal=rest.length?rest[rest.length-1].b.id:null;
+  return {hereId,near,signal};
+}
+
 /* ---------- sound ---------- */
-let ctx,master,humSrc,humGain;const buf={};
-const NAMES=['tap','tab','toggle','confirm','tick','boot','compute','power','hum'];
+let ctx,master,humSrc,humGain,harvSrc,chargeSnd;const buf={};
+const NAMES=['tap','tab','toggle','confirm','tick','boot','compute','power','hum','charge','flash','arrive','harvest','beep','deny'];
 async function loadSounds(){
   const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
   ctx=new AC();master=ctx.createGain();master.gain.value=.9;master.connect(ctx.destination);
   await Promise.all(NAMES.map(async n=>{try{const r=await fetch('sounds/'+n+'.mp3');const a=await r.arrayBuffer();buf[n]=await new Promise((ok,no)=>ctx.decodeAudioData(a,ok,no))}catch(e){}}));
 }
 function play(n,vol=1,rate=1){
-  if(!ctx||!buf[n])return;
+  if(!ctx||!buf[n])return null;
   const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=buf[n];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g).connect(master);s.start();
+  return {s,g};
+}
+function fadeOut(h,t=.3){if(!h||!ctx)return;try{h.g.gain.cancelScheduledValues(ctx.currentTime);h.g.gain.setValueAtTime(h.g.gain.value,ctx.currentTime);h.g.gain.linearRampToValueAtTime(0,ctx.currentTime+t);h.s.stop(ctx.currentTime+t+.05)}catch(e){}}
+function loop(n,vol){
+  if(!ctx||!buf[n])return null;
+  const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=buf[n];s.loop=true;s.loopStart=.08;s.loopEnd=buf[n].duration-.08;g.gain.value=0;s.connect(g).connect(master);s.start(0,.08);g.gain.linearRampToValueAtTime(vol,ctx.currentTime+1.2);
+  return {s,g};
 }
 function hum(on){
-  if(!ctx||!buf.hum)return;
-  if(on&&!humSrc){humSrc=ctx.createBufferSource();humSrc.buffer=buf.hum;humSrc.loop=true;humSrc.loopStart=.08;humSrc.loopEnd=buf.hum.duration-.08;humGain=ctx.createGain();humGain.gain.value=0;humSrc.connect(humGain).connect(master);humSrc.start(0,.08);humGain.gain.linearRampToValueAtTime(.22,ctx.currentTime+2)}
-  if(!on&&humSrc){const s=humSrc;humGain.gain.linearRampToValueAtTime(0,ctx.currentTime+.6);setTimeout(()=>{try{s.stop()}catch(e){}},700);humSrc=null}
+  if(on&&!humSrc)humSrc=loop('hum',.22);
+  if(!on&&humSrc){fadeOut(humSrc,.6);humSrc=null}
+}
+function harvSound(on){
+  if(on&&!harvSrc&&S.sound)harvSrc=loop('harvest',.35);
+  if(!on&&harvSrc){fadeOut(harvSrc,.5);harvSrc=null}
 }
 const soundIcon=on=>svg(on?'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>':'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/>');
 
@@ -188,16 +291,20 @@ const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
 function frame(t){
   g2.fillStyle='#121735';g2.fillRect(0,0,W,Hh);
   const grd=g2.createRadialGradient(W*.75,Hh*.2,0,W*.75,Hh*.2,W*.6);grd.addColorStop(0,'rgba(92,120,255,.16)');grd.addColorStop(1,'rgba(18,23,53,0)');g2.fillStyle=grd;g2.fillRect(0,0,W,Hh);
+  const k=devicePixelRatio>1?1.6:1;
   for(const s of stars){
-    if(!still)s.x-=s.z*(.25+warp*14);if(s.x<-40){s.x=W+20;s.y=Math.random()*Hh}
-    const a=.45+.55*Math.abs(Math.sin(t/900+s.t)),r=s.z*1.8*(devicePixelRatio>1?1.6:1);
-    g2.fillStyle=`rgba(225,232,255,${a*s.z})`;
-    if(warp>.05){g2.fillRect(s.x,s.y,r+warp*60*s.z,r*.8)}else{g2.beginPath();g2.arc(s.x,s.y,r,0,7);g2.fill()}
+    if(!still)s.x-=s.z*(.25+warp*26)*k;if(s.x<-80*k){s.x=W+20;s.y=Math.random()*Hh}
+    const a=.45+.55*Math.abs(Math.sin(t/900+s.t)),r=s.z*1.8*k;
+    g2.fillStyle=`rgba(225,232,255,${Math.min(1,a*s.z+warp*.5)})`;
+    if(warp>.05){g2.fillRect(s.x,s.y,r+warp*140*s.z*k,r*.8)}else{g2.beginPath();g2.arc(s.x,s.y,r,0,7);g2.fill()}
   }
   if(!document.hidden)requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestAnimationFrame(frame)});
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){requestAnimationFrame(frame);tick()}});
+async function rampWarp(to,ms){const from=warp,n=Math.max(1,Math.round(ms/30));for(let i=1;i<=n;i++){const p=i/n;warp=from+(to-from)*(p*p*(3-2*p));await sleep(30)}}
+async function flash(){$('flash').classList.add('on');await sleep(110);$('flash').classList.remove('on')}
+let toastT;function toast(msg){const t=$('toast');t.textContent=msg;t.classList.add('on');clearTimeout(toastT);toastT=setTimeout(()=>t.classList.remove('on'),3800)}
 
 /* ---------- header ---------- */
 function stardate(){const d=new Date(),s=new Date(d.getFullYear(),0,0),doy=Math.floor((d-s)/864e5);return `Stardate ${d.getFullYear()}.${String(doy).padStart(3,'0')}`}
@@ -205,28 +312,118 @@ function renderHeader(){
   $('shipName').firstChild.textContent=S.ship||'Unnamed ship';$('bootName').textContent=S.ship||'Unnamed ship';
   $('stardate').textContent=stardate();
   $('crewChips').innerHTML=S.crew.map(c=>`<span title="${esc(c)}">${esc((c||'?').slice(0,2))}</span>`).join('');
-  $('fuelMini').style.width=S.fuel+'%';
   $('sound').innerHTML=soundIcon(S.sound);$('sound').setAttribute('aria-label',S.sound?'Engine sound on':'Engine sound off');
+  updateLive();
 }
 
 /* ---------- stations ---------- */
 $('tabs').innerHTML=STATIONS.map(s=>`<button data-id="${s.id}" style="--c:var(--${s.id})" aria-label="${esc(s.name)}">${svg(s.icon)}<span>${esc(s.name)}</span></button>`).join('');
-$('screen').insertAdjacentHTML('beforeend',STATIONS.map(s=>`<section class="station" id="st-${s.id}" aria-label="${esc(s.name)}">${s.id==='status'?'':`<div class="soon">${svg(s.icon)}<h2>${esc(s.name)}</h2><p>${esc(s.line)}</p></div>`}</section>`).join(''));
+$('screen').insertAdjacentHTML('beforeend',STATIONS.map(s=>`<section class="station" id="st-${s.id}" aria-label="${esc(s.name)}">${s.line?`<div class="soon">${svg(s.icon)}<h2>${esc(s.name)}</h2><p>${esc(s.line)}</p></div>`:''}</section>`).join(''));
 
-function gauge(val,color,label,unit){
-  const a=Math.PI*1.5,r=52,c=2*Math.PI*r*.75,off=c*(1-val/100);
-  return `<div class="gauge"><svg viewBox="0 0 130 120"><circle cx="65" cy="65" r="${r}" fill="none" stroke="#0e1230" stroke-width="12" stroke-dasharray="${c} 999" transform="rotate(135 65 65)" stroke-linecap="round"/><circle cx="65" cy="65" r="${r}" fill="none" stroke="${color}" stroke-width="12" stroke-dasharray="${c-off} 999" transform="rotate(135 65 65)" stroke-linecap="round" style="filter:drop-shadow(0 0 6px ${color})"/></svg><b>${val}${unit}</b><span>${label}</span></div>`;
+/* ---------- navigation: map ---------- */
+$('st-nav').innerHTML=`<div class="map" id="map"><svg id="mapsvg" aria-label="Star map"></svg><div class="legend"><span><i style="background:#cfd6ff"></i>Not yet visited</span><span><i style="background:#9be15d"></i>Visited</span><span><i style="background:transparent;border:2px solid #ffcc4d"></i>Long-range signal</span></div></div><div class="side" id="side"></div>`;
+const R=17.5;
+function bodyArt(b,visited){
+  const id='g'+b.id;
+  if(b.kind==='pulsar')return `<circle r="2.4" fill="url(#halo)" opacity=".6"/><g class="beams"><path d="M0 -3.4 L.35 0 L0 3.4 L-.35 0z" fill="#bfe9ff" opacity=".85"/></g><circle r=".55" fill="#fff"/>`;
+  if(b.kind==='blackhole')return `<ellipse rx="2.3" ry=".75" fill="none" stroke="#ff9a4d" stroke-width=".45" opacity=".9"/><circle r="1.05" fill="#05060f" stroke="#ffcf8a" stroke-width=".12"/><path d="M-2.3 0a2.3 .75 0 0 0 4.6 0" fill="none" stroke="#ffb86b" stroke-width=".45"/>`;
+  if(b.kind==='nebula')return `<g filter="url(#blur)" opacity=".85"><circle cx="-.9" cy="-.3" r="1.5" fill="#ff7ab8"/><circle cx=".8" cy=".2" r="1.4" fill="#7a8cff"/><circle cx=".1" cy="-1" r="1.1" fill="#4fe0c0"/></g><circle r=".25" fill="#fff"/><circle cx=".9" cy=".7" r=".15" fill="#fff"/>`;
+  if(b.kind==='binary')return `<g class="orbit"><circle cx="-.9" r=".65" fill="#ffd27a"/><circle cx=".9" r=".5" fill="#8fd0ff"/></g>`;
+  if(b.kind==='comet')return `<path d="M0 0 L3.2 -1.4 L3.4 -.6z" fill="url(#tail)"/><circle r=".45" fill="#e8fbff"/>`;
+  if(b.kind==='base')return `<rect x="-1" y="-1" width="2" height="2" rx=".25" transform="rotate(45)" fill="#2a3570" stroke="#5cc8ff" stroke-width=".18"/><circle r=".35" fill="#5cc8ff"/>`;
+  return `<circle r="1.15" fill="url(#${id})"/>`;
+}
+function grads(){
+  return U.filter(b=>!isPhen(b)&&b.kind!=='base').map(b=>`<radialGradient id="g${b.id}" cx="35%" cy="32%" r="75%"><stop offset="0" stop-color="hsl(${b.hue} 80% 78%)"/><stop offset=".55" stop-color="hsl(${b.hue} 55% 48%)"/><stop offset="1" stop-color="hsl(${b.hue} 55% 18%)"/></radialGradient>`).join('');
+}
+const GRADS=grads();
+function renderMap(){
+  const el=$('mapsvg');if(!el)return;
+  const w=el.clientWidth||800,h=el.clientHeight||500,ar=w/h;
+  const vh=R*2*Math.max(1,1/ar*1.15),vw=vh*ar;
+  const ship=shipPos(),{hereId,near,signal}=visibleSet();
+  const cx=S.trip?(BODY[S.trip.from].x+BODY[S.trip.to].x)/2:ship.x,cy=S.trip?(BODY[S.trip.from].y+BODY[S.trip.to].y)/2:ship.y;
+  const vb=[cx-vw/2,cy-vh/2,vw,vh];
+  const fs=Math.max(.75,vh/30);
+  const shown=U.filter(b=>b.id===hereId||near.includes(b.id)||b.id===signal||S.visited.includes(b.id)||(S.trip&&b.id===S.trip.to));
+  const here=BODY[hereId];
+  let out=`<defs>${GRADS}<radialGradient id="halo"><stop offset="0" stop-color="#bfe9ff" stop-opacity=".9"/><stop offset="1" stop-color="#bfe9ff" stop-opacity="0"/></radialGradient><linearGradient id="tail" x1="0" x2="1"><stop offset="0" stop-color="#bff3ff" stop-opacity=".9"/><stop offset="1" stop-color="#bff3ff" stop-opacity="0"/></linearGradient><filter id="blur" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation=".45"/></filter></defs>`;
+  if(!S.trip)out+=`<circle cx="${here.x}" cy="${here.y}" r="${RANGE}" fill="rgba(92,200,255,.035)" stroke="rgba(92,200,255,.35)" stroke-width=".08" stroke-dasharray=".6 .5"/>`;
+  if(S.trip){const a=BODY[S.trip.from],b=BODY[S.trip.to];out+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="rgba(92,200,255,.35)" stroke-width=".14" stroke-dasharray=".5 .4"/><line id="trail" x1="${a.x}" y1="${a.y}" x2="${ship.x}" y2="${ship.y}" stroke="#5cc8ff" stroke-width=".22"/>`}
+  else if(S.sel&&BODY[S.sel]){const b=BODY[S.sel];out+=`<line x1="${here.x}" y1="${here.y}" x2="${b.x}" y2="${b.y}" stroke="#5cc8ff" stroke-width=".16" stroke-dasharray=".7 .45"/>`}
+  for(const b of shown){
+    const v=S.visited.includes(b.id),isSig=b.id===signal&&!v,inRange=dist(here,b)<=RANGE;
+    const mins=dist(here,b);
+    const sub=b.id===hereId?(S.trip?'Departure point':'You are here'):(S.trip&&b.id===S.trip.to)?'Destination':isSig?'Long-range signal':!inRange?'Out of range':(v?'Visited \u00b7 ':'')+minsLabel(mins);
+    const op=(v&&!inRange&&b.id!==hereId)?.45:1;
+    out+=`<g class="body" data-id="${b.id}" transform="translate(${b.x} ${b.y})" opacity="${op}" role="button" aria-label="${esc(b.name)}">`;
+    out+=`<circle r="2.8" fill="transparent"/>`;
+    if(isSig)out+=`<circle class="sig" r="1.8"/>`;
+    if(v&&!isPhen(b)&&b.kind!=='base')out+=`<circle r="1.55" fill="none" stroke="#9be15d" stroke-width=".14"/>`;
+    out+=bodyArt(b,v);
+    if(S.sel===b.id&&!S.trip)out+=`<circle class="sel-ring" r="2.2"/>`;
+    out+=`<text y="${2.2+fs}" text-anchor="middle" font-size="${fs}">${esc(b.name)}</text><text class="sub" y="${2.4+fs*2}" text-anchor="middle" font-size="${fs*.78}">${esc(sub)}</text></g>`;
+  }
+  const ang=S.trip?Math.atan2(BODY[S.trip.to].y-BODY[S.trip.from].y,BODY[S.trip.to].x-BODY[S.trip.from].x)*180/Math.PI:-90;
+  out+=`<g id="shipMark" transform="translate(${ship.x} ${ship.y}) rotate(${ang})" pointer-events="none"><path d="M1.1 0 L-.7 .62 L-.35 0 L-.7 -.62z" fill="#fff" stroke="#5cc8ff" stroke-width=".1"/></g>`;
+  el.setAttribute('viewBox',vb.join(' '));el.innerHTML=out;
+}
+new ResizeObserver(()=>renderMap()).observe($('map'));
+
+/* ---------- navigation: side panel ---------- */
+function harvesterHTML(){
+  const f=fuelNow(),full=f>=99.5;
+  const label=S.trip?'Harvester offline in flight':S.harvest?'Stop the Hydrogen Harvester':full?'Tank full':'Run the Hydrogen Harvester';
+  const sub=S.trip?'':S.harvest?`Filling \u00b7 full in ${mmss((100-f)/100*HARVEST_S*1000)}`:full?'':`Empty to full takes ${HARVEST_S/60} minutes`;
+  return `<div class="fuelrow">Fuel <span class="fbar"><i data-fuel style="width:${f}%"></i></span><span data-fuelpct>${Math.floor(f)}%</span></div>
+  <button class="btn harv${S.harvest?' run':''}" data-harv${(full&&!S.harvest)||S.trip?' disabled':''}>${label}${sub?`<br><small data-harvsub style="font:500 14px var(--body);color:var(--dim)">${sub}</small>`:''}</button>`;
+}
+function renderSide(){
+  const el=$('side');if(!el)return;
+  if(S.trip){
+    const b=BODY[S.trip.to],left=S.trip.arr-Date.now();
+    el.innerHTML=`<div class="pane transit"><div class="kind">In transit to</div><h2>${esc(b.name)}</h2>
+      <div class="count" id="count" aria-live="off">${mmss(left)}</div><div class="kind">until arrival</div>
+      <div class="pbar"><i id="prog" style="width:0%"></i></div>
+      <p class="hint">The ship arrives when the timer reaches zero. All other stations still work during the flight.</p></div>
+      <div class="pane">${harvesterHTML()}</div>`;
+    updateLive();return;
+  }
+  const here=BODY[S.at];
+  let card='';
+  if(S.sel&&BODY[S.sel]&&S.sel!==S.at){
+    const b=BODY[S.sel],m=tripMins(S.at,b.id),c=costOf(m),f=fuelNow(),v=S.visited.includes(b.id);
+    const {signal}=visibleSet(),inRange=m<=RANGE;
+    const kind=isPhen(b)?PHEN[b.kind]:b.kind==='base'?'Starbase':v?'Charted world':'Uncharted world';
+    const chip=!inRange?'<span class="chip far">Out of range</span>':v?'<span class="chip v">Visited</span>':b.id===signal?'<span class="chip">Long-range signal</span>':'<span class="chip">Not yet visited</span>';
+    const enough=f>=c-0.01;
+    let why='';
+    if(!inRange)why=`Too far for one jump. The jump drive reaches ${RANGE} minutes.`;
+    else if(!enough)why=`This jump needs ${Math.ceil(c)}% fuel and the tank has ${Math.floor(f)}%. Run the Hydrogen Harvester first.`;
+    card=`<div class="pane"><div class="kind">${esc(kind)}</div><h2>${esc(b.name)}</h2>${chip}
+      <dl class="facts"><dt>Travel time</dt><dd>${minsLabel(m)}</dd><dt>Fuel needed</dt><dd>${Math.ceil(c)}%</dd><dt>Distance</dt><dd>${(m*1.4).toFixed(1)} light-years</dd></dl>
+      ${why?`<p class="warn">${esc(why)}</p>`:''}
+      <button id="jump" ${why?'disabled':''} aria-label="Hold to jump to ${esc(b.name)}"><span>${why?'Jump unavailable':'Hold to jump'}</span>${why?'':'<small>Keep holding until the bar fills</small>'}</button></div>`;
+  }else{
+    card=`<div class="pane"><h2>Plot a course</h2><p class="hint">Tap a planet on the map. The three nearest uncharted worlds show up, plus a faint long-range signal when one is in reach.</p></div>`;
+  }
+  el.innerHTML=`<div class="pane"><div class="kind">Docked at</div><h2>${esc(here.name)}</h2></div>${card}<div class="pane">${harvesterHTML()}</div>`;
+}
+
+/* ---------- status station ---------- */
+function gauge(val,color,label,unit,id){
+  const r=52,c=2*Math.PI*r*.75,on=c*val/100;
+  return `<div class="gauge"><svg viewBox="0 0 130 120"><circle cx="65" cy="65" r="${r}" fill="none" stroke="#0e1230" stroke-width="12" stroke-dasharray="${c} 999" transform="rotate(135 65 65)" stroke-linecap="round"/><circle ${id?`id="${id}" `:''}cx="65" cy="65" r="${r}" fill="none" stroke="${color}" stroke-width="12" stroke-dasharray="${on} 999" transform="rotate(135 65 65)" stroke-linecap="round" style="filter:drop-shadow(0 0 6px ${color})"/></svg><b ${id?`id="${id}T"`:''}>${Math.floor(val)}${unit}</b><span>${label}</span></div>`;
 }
 function renderStatus(){
-  const el=$('st-status');
-  el.innerHTML=`<div class="status">
+  $('st-status').innerHTML=`<div class="status">
   <div class="pane"><h2>Systems</h2>
     <div class="gauges" id="gauges"></div>
     <div class="sliders">
       <label style="--c:var(--nav)">Shields<input type="range" id="shields" min="0" max="100" value="${S.shields}" style="--c:var(--nav);--p:${S.shields}%"></label>
       <label style="--c:var(--comms)">Oxygen<input type="range" id="oxygen" min="0" max="100" value="${S.oxygen}" style="--c:var(--comms);--p:${S.oxygen}%"></label>
     </div>
-    <p class="note">The Hydrogen Harvester and fuel use arrive with the jump drive in stage 2.</p>
+    <div style="margin-top:22px" id="statusHarv"></div>
   </div>
   <div class="pane"><h2>Ship and crew</h2>
     <label class="field"><span>Ship name</span><input class="txt" id="shipInput" maxlength="24" value="${esc(S.ship)}" autocomplete="off" enterkeyhint="done"></label>
@@ -234,9 +431,9 @@ function renderStatus(){
     <ul class="crewlist" id="crewList"></ul>
     <button class="btn" id="addCrew">Add crew member</button>
   </div></div>`;
-  renderGauges();renderCrew();
+  renderGauges();renderCrew();$('statusHarv').innerHTML=harvesterHTML();
 }
-function renderGauges(){const g=$('gauges');if(g)g.innerHTML=gauge(S.fuel,'#ff8a5c','Fuel','%')+gauge(S.shields,'#5cc8ff','Shields','%')+gauge(S.oxygen,'#4fe0c0','Oxygen','%')}
+function renderGauges(){const g=$('gauges');if(g)g.innerHTML=gauge(fuelNow(),'#ff8a5c','Fuel','%','gFuel')+gauge(S.shields,'#5cc8ff','Shields','%')+gauge(S.oxygen,'#4fe0c0','Oxygen','%')}
 function renderCrew(){
   $('crewList').innerHTML=S.crew.map((c,i)=>`<li><span class="dot">${esc((c||'?').slice(0,2))}</span><input class="txt" data-i="${i}" maxlength="16" value="${esc(c)}" aria-label="Crew member ${i+1}" autocomplete="off" enterkeyhint="done"><button class="rm" data-rm="${i}" aria-label="Remove ${esc(c)}"${S.crew.length<2?' disabled style="opacity:.3"':''}>&times;</button></li>`).join('');
   $('addCrew').style.display=S.crew.length>=6?'none':'';
@@ -247,11 +444,104 @@ function show(id){
   for(const b of $('tabs').children)b.setAttribute('aria-current',b.dataset.id===id);
   for(const s of document.querySelectorAll('.station'))s.classList.toggle('on',s.id==='st-'+id);
   $('screen').scrollTop=0;
+  if(id==='nav'){renderSide();requestAnimationFrame(renderMap)}
+  if(id==='status')renderStatus();
+}
+function renderAll(){renderHeader();renderSide();renderMap();if(S.station==='status')renderStatus()}
+
+/* ---------- live updates ---------- */
+function updateLive(){
+  const f=fuelNow();
+  $('fuelMini').style.width=f+'%';
+  for(const e of document.querySelectorAll('[data-fuel]'))e.style.width=f+'%';
+  for(const e of document.querySelectorAll('[data-fuelpct]'))e.textContent=Math.floor(f)+'%';
+  if(S.harvest)for(const e of document.querySelectorAll('[data-harvsub]'))e.textContent=`Filling \u00b7 full in ${mmss((100-f)/100*HARVEST_S*1000)}`;
+  const gf=$('gFuel');if(gf){const c=2*Math.PI*52*.75;gf.setAttribute('stroke-dasharray',`${c*f/100} 999`);$('gFuelT').textContent=Math.floor(f)+'%'}
+  if(S.trip){
+    const left=S.trip.arr-Date.now(),p=clamp(1-left/(S.trip.arr-S.trip.dep),0,1);
+    $('where').textContent=`To ${BODY[S.trip.to].name} \u00b7 ${mmss(left)}`;
+    const c=$('count');if(c)c.textContent=mmss(left);
+    const pr=$('prog');if(pr)pr.style.width=(p*100)+'%';
+    const sp=shipPos(),m=$('shipMark');if(m){const a=BODY[S.trip.from],b=BODY[S.trip.to],ang=Math.atan2(b.y-a.y,b.x-a.x)*180/Math.PI;m.setAttribute('transform',`translate(${sp.x} ${sp.y}) rotate(${ang})`);const tr=$('trail');if(tr){tr.setAttribute('x2',sp.x);tr.setAttribute('y2',sp.y)}}
+  }else $('where').textContent=`At ${BODY[S.at].name}`;
+}
+let lastBeep=-1,busy=false;
+function tick(){
+  if(S.harvest&&fuelNow()>=100){S.fuel=100;S.harvest=null;save();harvSound(false);if(powered){play('confirm',.7);toast('Fuel tanks full')}renderSide();if(S.station==='status')$('statusHarv').innerHTML=harvesterHTML()}
+  if(S.trip&&!busy){
+    const left=S.trip.arr-Date.now();
+    if(left<=0){arrive(powered&&!document.hidden);return}
+    const s=Math.ceil(left/1000);if(powered&&s<=5&&s!==lastBeep){lastBeep=s;play('beep',.6,1+(5-s)*.08)}
+  }
+  updateLive();
+}
+setInterval(tick,250);
+
+/* ---------- actions ---------- */
+function startHarvest(){if(S.trip||fuelNow()>=99.5)return;S.harvest={start:Date.now(),fuel0:fuelNow()};save();play('toggle');harvSound(true)}
+function stopHarvest(){if(!S.harvest)return;S.fuel=fuelNow();S.harvest=null;save();harvSound(false)}
+async function launch(id){
+  if(busy)return;busy=true;
+  stopHarvest();
+  const m=tripMins(S.at,id),now=Date.now();
+  S.trip={from:S.at,to:id,dep:now+2600,arr:now+2600+m*60000,cost:costOf(m),fuel0:S.fuel};S.sel=null;save();
+  $('app').classList.add('jumping');play('flash',.9);
+  if(!still)await rampWarp(1,2200);else await sleep(300);
+  await flash();
+  renderSide();renderMap();
+  if(!still)await rampWarp(.1,1400);else warp=0;
+  $('app').classList.remove('jumping');busy=false;
+  toast(`Jump complete. Arriving at ${BODY[id].name} in ${minsLabel(m)}`);
+}
+async function arrive(animate){
+  if(busy)return;busy=true;
+  const id=S.trip.to;
+  S.fuel=Math.max(0,S.trip.fuel0-S.trip.cost);S.at=id;if(!S.visited.includes(id))S.visited.push(id);S.trip=null;S.sel=null;lastBeep=-1;save();
+  if(animate){
+    $('app').classList.add('jumping');play('arrive');
+    if(!still){await rampWarp(.9,500);await flash();await rampWarp(0,1300)}else{warp=0}
+    $('app').classList.remove('jumping');
+  }else warp=0;
+  busy=false;renderSide();renderMap();updateLive();
+  toast(`Arrived at ${BODY[id].name}`);
 }
 
 /* ---------- events ---------- */
 $('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.id===S.station)return;play('tab',.8);show(b.dataset.id)});
-$('sound').addEventListener('click',()=>{S.sound=!S.sound;save();play('toggle');hum(S.sound);renderHeader()});
+$('sound').addEventListener('click',()=>{S.sound=!S.sound;save();play('toggle');hum(S.sound);if(!S.sound)harvSound(false);else if(S.harvest)harvSound(true);renderHeader()});
+$('mapsvg').addEventListener('click',e=>{
+  const g=e.target.closest('.body');if(!g||S.trip)return;
+  const id=g.dataset.id;if(id===S.at){S.sel=null}else S.sel=id;
+  play('tap');save();renderSide();renderMap();
+});
+$('screen').addEventListener('click',e=>{
+  const hv=e.target.closest('[data-harv]');
+  if(hv&&!hv.disabled){if(S.harvest)stopHarvest();else startHarvest();renderSide();if(S.station==='status')$('statusHarv').innerHTML=harvesterHTML();return}
+  if(e.target.id==='addCrew'){S.crew.push('');save();play('tap');renderCrew();renderHeader();const ins=$('crewList').querySelectorAll('input');ins[ins.length-1].focus();return}
+  const rm=e.target.closest('[data-rm]');if(rm&&S.crew.length>1){S.crew.splice(+rm.dataset.rm,1);save();play('toggle');renderCrew();renderHeader()}
+});
+/* hold to jump */
+let hold=null;
+function holdEnd(done){
+  if(!hold)return;cancelAnimationFrame(hold.raf);const j=$('jump');if(j)j.style.setProperty('--h',0);
+  if(!done){fadeOut(hold.snd,.25);}else{fadeOut(hold.snd,1.2)}
+  const id=hold.id;hold=null;if(done)launch(id);
+}
+$('screen').addEventListener('pointerdown',e=>{
+  const j=e.target.closest('#jump');
+  if(j&&!j.disabled&&!busy&&S.sel){
+    e.preventDefault();
+    const t0=performance.now(),DUR=1400;hold={id:S.sel,snd:play('charge',.8),raf:0};
+    const step=t=>{if(!hold)return;const p=clamp((t-t0)/DUR,0,1);j.style.setProperty('--h',p);if(p>=1)holdEnd(true);else hold.raf=requestAnimationFrame(step)};
+    hold.raf=requestAnimationFrame(step);
+    return;
+  }
+  const c=e.target.closest('#count');
+  if(c&&S.trip){const t=setTimeout(()=>{if(S.trip){S.trip.arr=Date.now();save()}},3000);const up=()=>{clearTimeout(t);removeEventListener('pointerup',up);removeEventListener('pointercancel',up)};addEventListener('pointerup',up);addEventListener('pointercancel',up)}
+});
+for(const ev of ['pointerup','pointercancel'])addEventListener(ev,()=>holdEnd(false));
+$('screen').addEventListener('pointerout',e=>{if(hold&&e.target.closest('#jump')&&!e.relatedTarget?.closest?.('#jump'))holdEnd(false)});
+$('screen').addEventListener('contextmenu',e=>{if(e.target.closest('#jump,#count'))e.preventDefault()});
 let lastTick=0;
 $('screen').addEventListener('input',e=>{
   const t=e.target;
@@ -261,33 +551,32 @@ $('screen').addEventListener('input',e=>{
 });
 $('screen').addEventListener('change',e=>{if(e.target.classList.contains('txt'))play('confirm',.7)});
 $('screen').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('txt'))e.target.blur()});
-$('screen').addEventListener('click',e=>{
-  if(e.target.id==='addCrew'){S.crew.push('');save();play('tap');renderCrew();renderHeader();const ins=$('crewList').querySelectorAll('input');ins[ins.length-1].focus();return}
-  const rm=e.target.closest('[data-rm]');if(rm&&S.crew.length>1){S.crew.splice(+rm.dataset.rm,1);save();play('toggle');renderCrew();renderHeader()}
-});
 
 /* ---------- power on ---------- */
 function openConsole(){
   $('boot').style.display='none';$('app').classList.add('on');$('app').removeAttribute('aria-hidden');powered=true;
+  if(S.trip)warp=.1;
+  renderMap();
 }
 async function powerOn(){
   $('power').disabled=true;$('boot').classList.add('going');
-  const loading=loadSounds();
-  try{await loading;await ctx?.resume?.()}catch(e){}
+  try{await loadSounds();await ctx?.resume?.()}catch(e){}
   play('power');
   const crew=S.crew.filter(Boolean).join(', ')||'none';
   const lines=['Reactor','Life support','Jump drive','Bio lab','Comms array','Crew: '+crew];
   const log=$('bootlog');log.innerHTML=lines.map((l,i)=>`<li><span>${esc(l)}</span><b>${i===5?'aboard':'online'}</b></li>`).join('');
   const items=[...log.children];
-  for(let i=0;i<items.length;i++){await new Promise(r=>setTimeout(r,still?60:330));items[i].classList.add('on');play('boot',.6,1+i*.06)}
+  for(let i=0;i<items.length;i++){await sleep(still?60:330);items[i].classList.add('on');play('boot',.6,1+i*.06)}
   play('compute',.35);
-  if(!still){for(let k=0;k<=20;k++){warp=Math.sin(k/20*Math.PI)*.6;await new Promise(r=>setTimeout(r,30))}warp=0}
-  await new Promise(r=>setTimeout(r,still?50:350));
-  openConsole();if(S.sound)hum(true);play('confirm',.6);
+  if(!still){for(let k=0;k<=20;k++){warp=Math.sin(k/20*Math.PI)*.4;await sleep(30)}warp=0}
+  await sleep(still?50:350);
+  openConsole();if(S.sound)hum(true);if(S.harvest)harvSound(true);play('confirm',.6);
+  if(S.trip&&S.trip.arr<=Date.now())arrive(true);
 }
 $('power').addEventListener('click',powerOn);
 
-renderHeader();renderStatus();show(S.station||'status');
+if(S.trip&&S.trip.arr<=Date.now()){const id=S.trip.to;S.fuel=Math.max(0,S.trip.fuel0-S.trip.cost);S.at=id;if(!S.visited.includes(id))S.visited.push(id);S.trip=null;save()}
+renderHeader();show(S.station||'nav');
 if(powered)openConsole();
 setInterval(()=>{$('stardate').textContent=stardate()},60000);
 if('serviceWorker' in navigator&&location.hostname.endsWith('github.io')){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
