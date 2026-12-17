@@ -170,6 +170,35 @@ nav button[aria-current=true]{color:var(--ink);border-color:var(--c);background:
 </style>
 
 <style>
+#st-ency.on{display:grid;grid-template-columns:300px minmax(0,1fr);gap:18px;height:100%;padding:18px}
+.elist{overflow:auto;display:grid;align-content:start;gap:6px;padding-right:4px}
+.elist h3{font:600 15px var(--disp);color:var(--dim);margin:10px 4px 4px}
+.eitem{display:grid;grid-template-columns:40px minmax(0,1fr);gap:12px;align-items:center;text-align:left;padding:10px 12px;border-radius:14px;border:2px solid transparent;background:rgba(35,44,102,.5)}
+.eitem[aria-current=true]{border-color:var(--ency);background:rgba(255,204,77,.12)}
+.eitem .orb{width:40px;height:40px;border-radius:50%;box-shadow:0 0 12px rgba(150,180,255,.25)}
+.eitem b{display:block;font:600 18px var(--disp)}
+.eitem small{font-size:14px;color:var(--dim)}
+.edetail{overflow:auto;border-radius:18px;background:rgba(35,44,102,.4);border:1px solid var(--line);padding:22px}
+.ehero{display:grid;grid-template-columns:minmax(180px,280px) minmax(0,1fr);gap:24px;align-items:center}
+.eviz{aspect-ratio:1;position:relative}
+.eviz canvas,.eviz svg{position:absolute;inset:0;width:100%;height:100%}
+.edetail h2{font-size:clamp(32px,4vw,44px);color:var(--ency);margin:2px 0 6px}
+.about{font-size:18px;max-width:62ch;margin:18px 0 6px}
+.story{border-left:4px solid var(--ency);background:rgba(255,204,77,.08);padding:14px 18px;border-radius:0 14px 14px 0;margin:18px 0;max-width:70ch}
+.story h3{font-size:22px;color:var(--ency);margin-bottom:6px}
+.story p{margin:0}
+.sect{font:700 21px var(--disp);margin:20px 0 8px}
+.cards{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}
+.card{padding:14px 16px;border-radius:14px;background:rgba(18,23,53,.65);border:1px solid var(--line);border-top:3px solid var(--c,var(--ency))}
+.card b{font:700 18px var(--disp);display:block;margin-bottom:4px}
+.card p{margin:0;color:var(--dim);font-size:16px}
+.card p+p{margin-top:6px}
+.empty{color:var(--dim);font-size:17px;margin:18px 0 0}
+.golink{margin-top:12px;border-color:var(--ency);background:rgba(255,204,77,.12)}
+@media(max-width:860px){#st-ency.on{grid-template-columns:minmax(0,1fr);height:auto}.elist{grid-auto-flow:column;grid-auto-columns:220px;overflow-x:auto}.elist h3{display:none}.ehero{grid-template-columns:minmax(0,1fr)}.eviz{max-width:260px;margin:auto;width:100%}}
+</style>
+
+<style>
 .status{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px}
 @media(max-width:860px){.status{grid-template-columns:minmax(0,1fr)}}
 .pane{background:rgba(35,44,102,.55);border:1px solid var(--line);border-radius:18px;padding:20px}
@@ -201,11 +230,14 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 <script src="data/universe.js"></script>
 <script src="data/worlds.js"></script>
 <script src="data/sounds.js"></script>
+<script src="data/entries.js"></script>
+<script src="lib/three.min.js"></script>
+<script src="js/planet3d.js"></script>
 <script>
 {
 const STATIONS=[
  {id:'nav',name:'Navigation',icon:'<circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="m9.5 14.5 1.5-5 5-1.5-1.5 5z"/>'},
- {id:'ency',name:'Encyclopedia',line:'Planet records load once the first worlds are charted in stage 3.',icon:'<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 1h13v-3"/><path d="M9 8h6M9 11h4"/>'},
+ {id:'ency',name:'Encyclopedia',icon:'<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 1h13v-3"/><path d="M9 8h6M9 11h4"/>'},
  {id:'bio',name:'Bio lab',line:'Photograph samples and write down what you find, from stage 4. Start collecting leaves and berries now.',icon:'<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 15c2-2 4 1 8-1"/>'},
  {id:'status',name:'Ship status',icon:'<path d="M4 16a8 8 0 1 1 16 0"/><path d="m12 16 4-5"/><circle cx="12" cy="16" r="1.5"/><path d="M4 20h16"/>'},
  {id:'log',name:"Ship's log",line:'Voice recorder for ship\u2019s log entries comes online in stage 6.',icon:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'},
@@ -368,9 +400,11 @@ function bodyArt(b,visited){
   if(b.kind==='base')return `<rect x="-1" y="-1" width="2" height="2" rx=".25" transform="rotate(45)" fill="#2a3570" stroke="#5cc8ff" stroke-width=".18"/><circle r=".35" fill="#5cc8ff"/>`;
   return `<circle r="1.15" fill="url(#${id})"/>`;
 }
+function sw(b){return window.Planet3D?.swatch?Planet3D.swatch(WD[b.id]?.type):[`hsl(${b.hue} 80% 70%)`,`hsl(${b.hue} 55% 40%)`]}
 function grads(){
-  return U.filter(b=>!isPhen(b)&&b.kind!=='base').map(b=>`<radialGradient id="g${b.id}" cx="35%" cy="32%" r="75%"><stop offset="0" stop-color="hsl(${b.hue} 80% 78%)"/><stop offset=".55" stop-color="hsl(${b.hue} 55% 48%)"/><stop offset="1" stop-color="hsl(${b.hue} 55% 18%)"/></radialGradient>`).join('');
+  return U.filter(b=>!isPhen(b)&&b.kind!=='base').map(b=>{const [a,c]=sw(b);return `<radialGradient id="g${b.id}" cx="35%" cy="32%" r="75%"><stop offset="0" stop-color="${a}"/><stop offset=".6" stop-color="${c}"/><stop offset="1" stop-color="#0b0f28"/></radialGradient>`}).join('');
 }
+const DEFS='<radialGradient id="halo"><stop offset="0" stop-color="#bfe9ff" stop-opacity=".9"/><stop offset="1" stop-color="#bfe9ff" stop-opacity="0"/></radialGradient><linearGradient id="tail" x1="0" x2="1"><stop offset="0" stop-color="#bff3ff" stop-opacity=".9"/><stop offset="1" stop-color="#bff3ff" stop-opacity="0"/></linearGradient><filter id="blur" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation=".45"/></filter>';
 const GRADS=grads();
 function renderMap(){
   const el=$('mapsvg');if(!el)return;
@@ -382,7 +416,7 @@ function renderMap(){
   const fs=Math.max(.75,vh/30);
   const shown=U.filter(b=>b.id===hereId||near.includes(b.id)||b.id===signal||S.visited.includes(b.id)||(S.trip&&b.id===S.trip.to));
   const here=BODY[hereId];
-  let out=`<defs>${GRADS}<radialGradient id="halo"><stop offset="0" stop-color="#bfe9ff" stop-opacity=".9"/><stop offset="1" stop-color="#bfe9ff" stop-opacity="0"/></radialGradient><linearGradient id="tail" x1="0" x2="1"><stop offset="0" stop-color="#bff3ff" stop-opacity=".9"/><stop offset="1" stop-color="#bff3ff" stop-opacity="0"/></linearGradient><filter id="blur" x="-1" y="-1" width="3" height="3"><feGaussianBlur stdDeviation=".45"/></filter></defs>`;
+  let out=`<defs>${GRADS}${DEFS}</defs>`;
   if(!S.trip)out+=`<circle cx="${here.x}" cy="${here.y}" r="${RANGE}" fill="rgba(92,200,255,.035)" stroke="rgba(92,200,255,.35)" stroke-width=".08" stroke-dasharray=".6 .5"/>`;
   if(S.trip){const a=BODY[S.trip.from],b=BODY[S.trip.to];out+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="rgba(92,200,255,.35)" stroke-width=".14" stroke-dasharray=".5 .4"/><line id="trail" x1="${a.x}" y1="${a.y}" x2="${ship.x}" y2="${ship.y}" stroke="#5cc8ff" stroke-width=".22"/>`}
   else if(S.sel&&BODY[S.sel]){const b=BODY[S.sel];out+=`<line x1="${here.x}" y1="${here.y}" x2="${b.x}" y2="${b.y}" stroke="#5cc8ff" stroke-width=".16" stroke-dasharray=".7 .45"/>`}
@@ -442,8 +476,53 @@ function renderSide(){
   }else{
     card=`<div class="pane"><h2>Plot a course</h2><p class="hint">Tap a planet on the map. The three nearest uncharted worlds show up, plus a faint long-range signal when one is in reach.</p></div>`;
   }
-  el.innerHTML=`${card}<div class="pane"><div class="kind">Docked at \u00b7 ${esc(WD[here.id]?.type||'')}</div><h2 style="font-size:22px;margin-bottom:12px">${esc(here.name)}</h2>${harvesterHTML()}</div>`;
+  el.innerHTML=`${card}<div class="pane"><div class="kind">Docked at \u00b7 ${esc(WD[here.id]?.type||'')}</div><h2 style="font-size:22px;margin-bottom:12px">${esc(here.name)}</h2>${harvesterHTML()}<button class="btn golink harv" data-goency="${here.id}">Open encyclopedia entry</button></div>`;
 }
+
+/* ---------- encyclopedia ---------- */
+const ENT=window.SQ_ENTRIES||{};
+function orbStyle(b){
+  if(b.kind==='base')return 'background:radial-gradient(circle,#5cc8ff 0 18%,#2a3570 22% 60%,transparent 64%)';
+  if(isPhen(b))return 'background:radial-gradient(circle,#fff 0 8%,#9fb4ff 22%,rgba(122,140,255,.35) 45%,transparent 70%)';
+  const [a,c]=sw(b);return `background:radial-gradient(circle at 35% 32%,${a},${c} 60%,#0b0f28)`;
+}
+function factRows(w){return w.facts?w.facts:w.t?[['Temperature',`${w.t[0]} to ${w.t[1]} \u00b0C`],['Gravity',`${w.g} \u00d7 Earth`],['Atmosphere',w.atm],['Day length',w.day]]:[]}
+function cards(list,c){return `<div class="cards">${list.map(([n,d])=>`<div class="card" style="--c:${c}"><b>${esc(n)}</b><p>${esc(d)}</p></div>`).join('')}</div>`}
+function detailHTML(id){
+  const b=BODY[id],w=WD[id]||{},e=ENT[id]||{},v=S.visited.includes(id);
+  const chip=id===S.at&&!S.trip?'<span class="chip v">Ship is here</span>':v?'<span class="chip v">Visited</span>':'<span class="chip">Uncharted</span>';
+  let h=`<div class="ehero"><div class="eviz" id="eviz"></div><div><div class="kind">${esc(w.type||'')}</div><h2>${esc(b.name)}</h2>${chip}<dl class="facts">${factRows(w).map(r=>`<dt>${esc(r[0])}</dt><dd>${esc(r[1])}</dd>`).join('')}</dl></div></div>`;
+  if(!v){
+    h+=`${w.hints?.length?`<div class="sect">Sensor notes</div><ul class="hints">${w.hints.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<p class="empty">Visit ${esc(b.name)} to complete this entry.</p>`;
+    return h;
+  }
+  if(e.about)h+=`<p class="about">${esc(e.about)}</p>`;
+  if(e.story)h+=`<div class="story"><h3>${esc(e.story.title)}</h3><p>${esc(e.story.text)}</p></div>`;
+  if(e.feature)h+=`<div class="story"><h3>Remarkable</h3><p>${esc(e.feature)}</p></div>`;
+  if(e.civ)h+=`<div class="sect" style="color:var(--trans)">Civilization</div><div class="cards"><div class="card" style="--c:var(--trans)"><b>${esc(e.civ.name)}</b><p>${esc(e.civ.desc)}</p><p><b style="display:inline;font-size:16px">Homes:</b> ${esc(e.civ.homes)}</p></div></div>`;
+  if(e.flora?.length)h+=`<div class="sect" style="color:var(--bio)">Plants</div>${cards(e.flora,'var(--bio)')}`;
+  if(e.fauna?.length)h+=`<div class="sect" style="color:var(--status)">Animals</div>${cards(e.fauna,'var(--status)')}`;
+  if(!e.flora&&!e.fauna&&!e.civ&&!isPhen(b)&&b.kind!=='base')h+=`<p class="empty">No life detected.</p>`;
+  return h;
+}
+function mountViz(){
+  const host=$('eviz');if(!host)return;const b=BODY[S.encySel];
+  if(isPhen(b)||b.kind==='base'||!window.Planet3D){window.Planet3D?.stop();host.innerHTML=`<svg viewBox="-4 -4 8 8" aria-hidden="true"><defs>${DEFS}</defs><g transform="scale(${b.kind==='base'?2:1.15})">${bodyArt(b)}</g></svg>`;return}
+  try{Planet3D.mount(host,b.id,WD[b.id]?.type)}catch(err){host.innerHTML=''}
+}
+function renderEncy(){
+  const el=$('st-ency');
+  if(!S.encySel||!BODY[S.encySel])S.encySel=S.at;
+  const charted=[...S.visited].reverse().map(id=>BODY[id]).filter(Boolean);
+  const {near,signal}=visibleSet();
+  const nearby=[...near,signal].filter(id=>id&&!S.visited.includes(id)).map(id=>BODY[id]);
+  if(!S.visited.includes(S.encySel)&&!nearby.some(b=>b.id===S.encySel))S.encySel=S.at;
+  const item=b=>`<button class="eitem" data-e="${b.id}" aria-current="${S.encySel===b.id}"><span class="orb" style="${orbStyle(b)}"></span><span><b>${esc(b.name)}</b><small>${esc(S.visited.includes(b.id)?(WD[b.id]?.type||''):'Uncharted')}</small></span></button>`;
+  const count=charted.filter(b=>b.kind!=='base').length;
+  el.innerHTML=`<div class="elist"><h3>Charted: ${count} of ${U.length-1}</h3>${charted.map(item).join('')}${nearby.length?`<h3>Nearby, uncharted</h3>${nearby.map(item).join('')}`:''}</div><div class="edetail" id="edetail">${detailHTML(S.encySel)}</div>`;
+  mountViz();
+}
+addEventListener('resize',()=>{if(S.station==='ency')window.Planet3D?.resize()});
 
 /* ---------- status station ---------- */
 function gauge(val,color,label,unit,id){
@@ -482,6 +561,7 @@ function show(id){
   $('screen').scrollTop=0;
   if(id==='nav'){renderSide();requestAnimationFrame(renderMap)}
   if(id==='status')renderStatus();
+  if(id==='ency')renderEncy();else window.Planet3D?.stop();
 }
 function renderAll(){renderHeader();renderSide();renderMap();if(S.station==='status')renderStatus()}
 
@@ -540,7 +620,8 @@ async function arrive(animate){
     $('app').classList.remove('jumping');
   }else warp=0;
   busy=false;renderSide();renderMap();updateLive();
-  toast(`Arrived at ${BODY[id].name}`);
+  S.encySel=id;save();if(S.station==='ency')renderEncy();
+  toast(`Arrived at ${BODY[id].name}. New encyclopedia entry unlocked`);
 }
 
 /* ---------- events ---------- */
@@ -552,6 +633,8 @@ $('mapsvg').addEventListener('click',e=>{
   play('tap');save();renderSide();renderMap();
 });
 $('screen').addEventListener('click',e=>{
+  const ei=e.target.closest('[data-e]');if(ei){S.encySel=ei.dataset.e;save();play('tap');renderEncy();$('edetail').scrollTop=0;return}
+  const ge=e.target.closest('[data-goency]');if(ge){S.encySel=ge.dataset.goency;save();play('tab',.8);show('ency');return}
   const hv=e.target.closest('[data-harv]');
   if(hv&&!hv.disabled){if(S.harvest)stopHarvest();else startHarvest();renderSide();if(S.station==='status')$('statusHarv').innerHTML=harvesterHTML();return}
   if(e.target.id==='testSound'){unlockAudio();loadSounds().then(()=>{play('confirm');$('soundInfo').textContent=`Audio ${ctx?ctx.state:'missing'} \u00b7 ${Object.keys(buf).length} of ${NAMES.length} sounds loaded. No sound? Check the iPad volume and that Silent mode is off.`});return}
