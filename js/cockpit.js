@@ -92,9 +92,16 @@ window.Cockpit=(()=>{
   function spawn(kind){
     const it=kind==='rock'?rock():kind==='wreck'?wreck():ship();
     const side=it.side||(R()<.5?-1:1);
-    if(kind==='ship'){it.o.position.set(side*40,(R()-.3)*8,-110);it.o.rotation.y=side*-1.1}
-    else it.o.position.set((R()-.5)*30+(R()<.35?(R()-.5)*4:0),(R()-.5)*18,-190);
-    if(kind==='rock'&&R()<.25)it.o.position.set((R()-.5)*5,(R()-.5)*4,-190); // a close one now and then
+    /* keep every object clear of the ship's path: it passes beside, above or below, never through */
+    const size=kind==='rock'?it.o.scale.x*1.6:kind==='wreck'?it.o.scale.x*4:6;
+    if(kind==='ship'){
+      /* ships cross well above or below the flight path */
+      const up=R()<.5?1:-1;it.o.position.set(side*40,up*(9+R()*6),-110);it.o.rotation.y=side*-1.1;it.drift.y=0;
+    }else{
+      const close=kind==='rock'&&R()<.3,minR=size+(close?2.5:6),a=R()*Math.PI*2,r=minR+R()*(close?2:16);
+      it.o.position.set(Math.cos(a)*r,Math.sin(a)*r*.8,-190);
+      if(Math.hypot(it.o.position.x,it.o.position.y)<minR){it.o.position.y=Math.sign(it.o.position.y||1)*minR}
+    }
     it.passed=false;scene.add(it.o);objects.push(it);
   }
   /* ---------- loop ---------- */

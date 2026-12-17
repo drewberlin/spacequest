@@ -226,7 +226,7 @@ nav button[aria-current=true]{color:var(--ink);border-color:var(--c);background:
 /* navigation station */
 #st-nav.on{display:grid;grid-template-columns:minmax(0,1.7fr) minmax(280px,1fr);gap:18px;height:100%;padding:18px}
 .map{position:relative;border-radius:18px;background:radial-gradient(ellipse at 50% 50%,rgba(92,200,255,.08),rgba(10,14,40,.6) 70%);border:1px solid var(--line);overflow:hidden;min-height:320px}
-.map svg{position:absolute;inset:0;width:100%;height:100%;touch-action:manipulation}
+.map svg{position:absolute;left:0;right:0;top:0;bottom:44px;width:100%;height:calc(100% - 44px);touch-action:manipulation}
 .map text{font-family:var(--disp);font-weight:600;fill:var(--ink);paint-order:stroke;stroke:#0d1130;stroke-width:.25px}
 .map .sub{fill:var(--dim);font-weight:500}
 .map .body{cursor:pointer}
@@ -236,7 +236,7 @@ nav button[aria-current=true]{color:var(--ink);border-color:var(--c);background:
 @keyframes spin{to{transform:rotate(360deg)}}
 .map .beams{animation:spin 1.6s linear infinite;transform-box:fill-box;transform-origin:center}
 .map .orbit{animation:spin 6s linear infinite;transform-box:fill-box;transform-origin:center}
-.legend{position:absolute;left:14px;bottom:12px;font:600 14px var(--disp);color:var(--dim);display:flex;gap:16px;flex-wrap:wrap;pointer-events:none}
+.legend{position:absolute;left:14px;right:14px;bottom:0;height:44px;align-items:center;border-top:1px solid var(--line);font:600 14px var(--disp);color:var(--dim);display:flex;gap:16px;flex-wrap:wrap;pointer-events:none}
 .legend i{display:inline-block;width:12px;height:12px;border-radius:50%;margin-right:6px;vertical-align:-1px}
 .side{display:grid;align-content:start;gap:14px;overflow:auto}
 .side .pane{padding:18px}
@@ -438,6 +438,7 @@ addEventListener('pointerdown',()=>{
 },true);
 function play(n,vol=1,rate=1){
   if(!ctx||!buf[n])return null;
+  if(n==='tap')vol*=.5;
   const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=buf[n];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g).connect(master);s.start();
   return {s,g};
 }
@@ -537,14 +538,27 @@ function renderMap(){
   const ship=shipPos(),{hereId,near,signal}=visibleSet();
   const cx=S.trip?(BODY[S.trip.from].x+BODY[S.trip.to].x)/2:ship.x,cy=S.trip?(BODY[S.trip.from].y+BODY[S.trip.to].y)/2:ship.y;
   const vb=[cx-vw/2,cy-vh/2,vw,vh];
-  const fs=Math.max(.75,vh/30);
+  const fs=Math.max(.75,Math.min(vw,vh)/30);
   const shown=U.filter(b=>b.id===hereId||near.includes(b.id)||b.id===signal||S.visited.includes(b.id)||(S.trip&&b.id===S.trip.to));
   const here=BODY[hereId];
   let out=`<defs>${GRADS}${DEFS}</defs>`;
   if(!S.trip)out+=`<circle cx="${here.x}" cy="${here.y}" r="${RANGE}" fill="rgba(92,200,255,.035)" stroke="rgba(92,200,255,.35)" stroke-width=".08" stroke-dasharray=".6 .5"/>`;
   if(S.trip){const a=BODY[S.trip.from],b=BODY[S.trip.to];out+=`<line x1="${a.x}" y1="${a.y}" x2="${b.x}" y2="${b.y}" stroke="rgba(92,200,255,.35)" stroke-width=".14" stroke-dasharray=".5 .4"/><line id="trail" x1="${a.x}" y1="${a.y}" x2="${ship.x}" y2="${ship.y}" stroke="#5cc8ff" stroke-width=".22"/>`}
   else if(S.sel&&BODY[S.sel]){const b=BODY[S.sel];out+=`<line x1="${here.x}" y1="${here.y}" x2="${b.x}" y2="${b.y}" stroke="#5cc8ff" stroke-width=".16" stroke-dasharray=".7 .45"/>`}
-  for(const b of shown){
+  /* place labels where they don't hit other labels, planets or the legend strip */
+  const placed=[],circles=shown.map(b=>({x:b.x,y:b.y,r:1.7,id:b.id}));
+  const hit=(a,b)=>a.x<b.x+b.w&&a.x+a.w>b.x&&a.y<b.y+b.h&&a.y+a.h>b.y;
+  const hitC=(r,c)=>{const nx=Math.max(r.x,Math.min(c.x,r.x+r.w)),ny=Math.max(r.y,Math.min(c.y,r.y+r.h));return Math.hypot(nx-c.x,ny-c.y)<c.r};
+  const inView=r=>r.x>=vb[0]+.3&&r.x+r.w<=vb[0]+vb[2]-.3&&r.y>=vb[1]+.3&&r.y+r.h<=vb[1]+vb[3]-.3;
+  function placeLabel(b,name,sub){
+    const w=Math.max(name.length*fs*.6,sub.length*fs*.78*.56),h=fs*2.15,g=1.9;
+    const opts=[['m',-w/2,g],['m',-w/2,-g-h],['s',g+.4,-h/2],['e',-g-.4-w,-h/2]];
+    let best=null,bestScore=1e9;
+    for(const [a,dx,dy] of opts){const r={x:b.x+dx,y:b.y+dy,w,h};let sc=placed.filter(p=>hit(r,p)).length*3+circles.filter(c=>c.id!==b.id&&hitC(r,c)).length*2+(inView(r)?0:4);if(sc<bestScore){bestScore=sc;best={a,dx,dy,r}}if(sc===0)break}
+    placed.push(best.r);return best;
+  }
+  const order=[...shown].sort((a,b)=>(b.id===hereId)-(a.id===hereId)||(b.id===S.sel)-(a.id===S.sel));
+  for(const b of order){
     const v=S.visited.includes(b.id),isSig=b.id===signal&&!v,inRange=dist(here,b)<=RANGE;
     const mins=dist(here,b);
     const sub=b.id===hereId?(S.trip?'Departure point':'You are here'):(S.trip&&b.id===S.trip.to)?'Destination':isSig?'Long-range signal':!inRange?'Out of range':(v?'Visited \u00b7 ':'')+minsLabel(mins);
@@ -555,10 +569,12 @@ function renderMap(){
     if(v&&!isPhen(b)&&b.kind!=='base')out+=`<circle r="1.55" fill="none" stroke="#9be15d" stroke-width=".14"/>`;
     out+=bodyArt(b,v);
     if(S.sel===b.id&&!S.trip)out+=`<circle class="sel-ring" r="2.2"/>`;
-    out+=`<text y="${2.2+fs}" text-anchor="middle" font-size="${fs}">${esc(b.name)}</text><text class="sub" y="${2.4+fs*2}" text-anchor="middle" font-size="${fs*.78}">${esc(sub)}</text></g>`;
+    const L=placeLabel(b,b.name,sub),anc=L.a==='m'?'middle':L.a==='s'?'start':'end',tx=L.a==='m'?0:L.a==='s'?L.dx:L.dx+L.r.w;
+    out+=`<text x="${tx}" y="${L.dy+fs*.95}" text-anchor="${anc}" font-size="${fs}">${esc(b.name)}</text><text class="sub" x="${tx}" y="${L.dy+fs*1.95}" text-anchor="${anc}" font-size="${fs*.78}">${esc(sub)}</text></g>`;
   }
   const ang=S.trip?Math.atan2(BODY[S.trip.to].y-BODY[S.trip.from].y,BODY[S.trip.to].x-BODY[S.trip.from].x)*180/Math.PI:-90;
-  out+=`<g id="shipMark" transform="translate(${ship.x} ${ship.y}) rotate(${ang})" pointer-events="none"><path d="M1.1 0 L-.7 .62 L-.35 0 L-.7 -.62z" fill="#fff" stroke="#5cc8ff" stroke-width=".1"/></g>`;
+  const sx=S.trip?ship.x:ship.x+1.5,sy=S.trip?ship.y:ship.y-1.5;
+  out+=`<g id="shipMark" transform="translate(${sx} ${sy}) rotate(${ang})" pointer-events="none"><path d="M1.1 0 L-.7 .62 L-.35 0 L-.7 -.62z" fill="#fff" stroke="#5cc8ff" stroke-width=".1"/></g>`;
   el.setAttribute('viewBox',vb.join(' '));el.innerHTML=out;
 }
 new ResizeObserver(()=>renderMap()).observe($('map'));
@@ -688,8 +704,7 @@ function renderBio(){
   if(!samplesLoaded){el.innerHTML='';loadSamples().then(renderBio);return}
   const list=S.bioFilter==='All'?samples:samples.filter(x=>x.category===S.bioFilter);
   el.innerHTML=`<div class="biohead"><h2>Bio lab<small>${samples.length} sample${samples.length===1?'':'s'}</small></h2>
-    <label class="shoot">${svg(camIcon)}Take photo<input type="file" accept="image/*" capture="environment" data-photo aria-label="Take photo"></label>
-    <label class="shoot alt">${svg(picIcon)}Choose photo<input type="file" accept="image/*" data-photo aria-label="Choose photo"></label></div>
+    <label class="shoot">${svg(camIcon)}Take photo<input type="file" accept="image/*" capture="environment" data-photo aria-label="Take photo"></label></div>
   <div class="cats" id="bioCats">${catsBar()}</div>
   <div class="samples">${list.length?list.map(x=>`<button class="sample" data-sample="${esc(x.id)}" style="--cc:${catColor(x.category)}"><img src="${x.thumb}" alt=""><div><b class="${x.name?'':'none'}">${esc(x.name||'Unnamed sample')}</b><span class="tag">${esc(x.category)}</span><small>${esc(x.placeName)} \u00b7 ${fmtDate(x.created)}</small></div></button>`).join(''):
     `<div class="bioempty">${svg('<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 15c2-2 4 1 8-1"/>')}${samples.length?'No samples in this category yet.':'No samples yet. Take a photo of a leaf, a berry, a stone or anything interesting you find.'}</div>`}</div>
