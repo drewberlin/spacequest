@@ -10,10 +10,11 @@ window.Cockpit=(()=>{
     canvas=document.createElement('canvas');canvas.className='cockpit-canvas';
     renderer=new T.WebGLRenderer({canvas,antialias:true});
     renderer.setPixelRatio(Math.min(devicePixelRatio||1,2));renderer.setClearColor(0x05071a);
-    scene=new T.Scene();scene.fog=new T.Fog(0x05071a,60,190);
+    scene=new T.Scene();scene.fog=new T.Fog(0x05071a,110,210);
     cam=new T.PerspectiveCamera(70,1,.1,400);
-    scene.add(new T.AmbientLight(0x6070a0,.8));
-    const sun=new T.DirectionalLight(0xfff2dd,1.4);sun.position.set(4,6,8);scene.add(sun);
+    scene.add(new T.AmbientLight(0x8890a8,.35));
+    const sun=new T.DirectionalLight(0xfff4e6,1.9);sun.position.set(5,6,6);scene.add(sun);
+    const rim=new T.DirectionalLight(0x7fa8ff,.7);rim.position.set(-6,-2,-8);scene.add(rim);
     /* star streaks */
     starPos=new Float32Array(N*6);
     for(let i=0;i<N;i++)resetStar(i,-R()*200);
@@ -31,13 +32,38 @@ window.Cockpit=(()=>{
     starPos.set([x,y,zz,x,y,zz-1],i*6);
   }
   /* ---------- objects ---------- */
+  /* ---------- asteroids: solid, grey, cratered ---------- */
+  function hash(x,y,z,k){let h=(x*374761393+y*668265263+z*1440662683+k*1274126177)|0;h=(h^(h>>>13))*1274126177|0;return((h^(h>>>16))>>>0)/4294967295}
+  function vn(x,y,z,k){const xi=Math.floor(x),yi=Math.floor(y),zi=Math.floor(z),xf=x-xi,yf=y-yi,zf=z-zi,u=xf*xf*(3-2*xf),v=yf*yf*(3-2*yf),w=zf*zf*(3-2*zf),l=(a,b,t)=>a+(b-a)*t,c=(a,b,d)=>hash(xi+a,yi+b,zi+d,k);
+    return l(l(l(c(0,0,0),c(1,0,0),u),l(c(0,1,0),c(1,1,0),u),v),l(l(c(0,0,1),c(1,0,1),u),l(c(0,1,1),c(1,1,1),u),v),w)}
+  function fbm(x,y,z,k,o){let a=.5,f=1,t=0,n=0;for(let i=0;i<o;i++){t+=a*vn(x*f,y*f,z*f,k+i*7);n+=a;a*=.5;f*=2.1}return t/n}
+  function rockGeo(seed){
+    /* weld the icosphere so neighbouring faces share vertices: the surface stays closed when displaced */
+    const src=new T.IcosahedronGeometry(1,4),sp=src.attributes.position,map=new Map(),pos=[],idx=[];
+    for(let i=0;i<sp.count;i++){const x=sp.getX(i),y=sp.getY(i),z=sp.getZ(i),key=`${x.toFixed(4)},${y.toFixed(4)},${z.toFixed(4)}`;
+      let j=map.get(key);if(j===undefined){j=pos.length/3;map.set(key,j);pos.push(x,y,z)}idx.push(j)}
+    src.dispose();
+    const rnd=(()=>{let s=seed*9301+49297;return()=>(s=(s*16807)%2147483647)/2147483647})();
+    const craters=Array.from({length:6+Math.floor(rnd()*6)},()=>{const a=rnd()*Math.PI*2,b=Math.acos(2*rnd()-1);return{c:[Math.sin(b)*Math.cos(a),Math.cos(b),Math.sin(b)*Math.sin(a)],r:.16+rnd()*.3,d:.09+rnd()*.12}});
+    const stretch=[1,.72+rnd()*.25,.8+rnd()*.25],col=[],n=pos.length/3;
+    for(let i=0;i<n;i++){
+      const x=pos[i*3],y=pos[i*3+1],z=pos[i*3+2];
+      let r=1+(fbm(x*1.3+seed,y*1.3,z*1.3,seed,3)-.5)*.7+(fbm(x*3.5,y*3.5,z*3.5,seed+3,4)-.5)*.26;
+      let shade=0;
+      for(const k of craters){const dot=x*k.c[0]+y*k.c[1]+z*k.c[2],ang=Math.acos(Math.max(-1,Math.min(1,dot)))/k.r;
+        if(ang<1){r-=k.d*(1-ang*ang);shade-=.1*(1-ang)}else if(ang<1.35){r+=k.d*.35*(1-(ang-1)/.35)}}
+      pos[i*3]=x*r*stretch[0];pos[i*3+1]=y*r*stretch[1];pos[i*3+2]=z*r*stretch[2];
+      const g=.3+(fbm(x*6,y*6,z*6,seed+11,3)-.5)*.3+shade+(rnd()-.5)*.03;col.push(g,g*.98,g*.95);
+    }
+    const geo=new T.BufferGeometry();geo.setAttribute('position',new T.Float32BufferAttribute(pos,3));geo.setAttribute('color',new T.Float32BufferAttribute(col,3));geo.setIndex(idx);geo.computeVertexNormals();
+    return geo;
+  }
+  let ROCKS=null,rockMat=null;
   function rock(){
-    const geo=new T.IcosahedronGeometry(1,1),p=geo.attributes.position;
-    for(let i=0;i<p.count;i++){const k=.7+R()*.55;p.setXYZ(i,p.getX(i)*k,p.getY(i)*k,p.getZ(i)*k)}
-    geo.computeVertexNormals();
-    const m=new T.Mesh(geo,new T.MeshStandardMaterial({color:new T.Color().setHSL(.07+R()*.05,.25,.28+R()*.15),roughness:1,flatShading:true}));
-    const s=.6+R()*2.4;m.scale.set(s,s*(.7+R()*.5),s);
-    return {o:m,spin:new T.Vector3(R()-.5,R()-.5,R()-.5).multiplyScalar(2),speed:38+R()*30,kind:'rock'};
+    if(!ROCKS){ROCKS=[1,2,3,4,5,6].map(rockGeo);rockMat=new T.MeshStandardMaterial({vertexColors:true,roughness:.96,metalness:0})}
+    const m=new T.Mesh(ROCKS[Math.floor(R()*ROCKS.length)],rockMat);
+    const s=1+R()*2.6;m.scale.setScalar(s);m.rotation.set(R()*6,R()*6,R()*6);
+    return {o:m,spin:new T.Vector3(R()-.5,R()-.5,R()-.5).multiplyScalar(.9),speed:34+R()*22,kind:'rock',shared:true};
   }
   function wreck(){
     const g=new T.Group(),metal=new T.MeshStandardMaterial({color:0x9aa3b5,metalness:.7,roughness:.45}),panel=new T.MeshStandardMaterial({color:0x1d3f8f,metalness:.4,roughness:.3,emissive:0x0a1430});
@@ -82,7 +108,7 @@ window.Cockpit=(()=>{
       const len=1+sp*.045;starPos[b+2]=z;starPos[b+5]=z-len;
     }
     stars.geometry.attributes.position.needsUpdate=true;
-    for(const k in spawnT){spawnT[k]-=dt;if(spawnT[k]<=0){spawn(k);spawnT[k]=k==='rock'?1.6+R()*3:k==='wreck'?18+R()*20:22+R()*25}}
+    for(const k in spawnT){spawnT[k]-=dt;if(spawnT[k]<=0){spawn(k);spawnT[k]=k==='rock'?2.2+R()*3.5:k==='wreck'?18+R()*20:22+R()*25}}
     for(let i=objects.length-1;i>=0;i--){
       const it=objects[i],o=it.o;
       o.position.z+=it.speed*dt;
@@ -93,7 +119,7 @@ window.Cockpit=(()=>{
         it.passed=true;const close=Math.hypot(o.position.x,o.position.y)<6;
         onEvent(it.kind,close);if(close&&it.kind==='rock')shake=.5;
       }
-      if(o.position.z>12){scene.remove(o);o.traverse(c=>{c.geometry?.dispose?.();c.material?.dispose?.()});objects.splice(i,1)}
+      if(o.position.z>12){scene.remove(o);if(!it.shared)o.traverse(c=>{c.geometry?.dispose?.();c.material?.dispose?.()});objects.splice(i,1)}
     }
     /* destination grows as the trip ends */
     const g=8+Math.pow(progress,6)*220;goal.scale.set(g,g,1);goalMat.opacity=.5+progress*.5;
