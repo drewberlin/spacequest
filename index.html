@@ -763,6 +763,12 @@ function renderStatus(){
     <div class="field"><span>Crew</span></div>
     <ul class="crewlist" id="crewList"></ul>
     <button class="btn" id="addCrew">Add crew member</button>
+  </div>
+  <div class="pane"><h2>Start over</h2>
+    <p class="note" style="margin:0 0 12px">Restart the journey: back to Port Haven with a full tank and every planet uncharted. Ship name, crew, samples and notes stay.</p>
+    <button class="btn" data-reset="journey">Restart the journey</button>
+    <p class="note" style="margin:18px 0 12px">Erase everything on this iPad, including samples, notes and custom categories.</p>
+    <button class="btn" data-reset="all" style="border-color:#ff6b6b;background:transparent;color:#ffb3b3">Erase everything</button>
   </div></div>`;
   renderGauges();renderCrew();$('statusHarv').innerHTML=harvesterHTML();
 }
@@ -898,6 +904,13 @@ $('screen').addEventListener('click',e=>{
   const hv=e.target.closest('[data-harv]');
   if(hv&&!hv.disabled){if(S.harvest)stopHarvest();else startHarvest();renderSide();if(S.station==='status')$('statusHarv').innerHTML=harvesterHTML();return}
   if(e.target.id==='testSound'){unlockAudio();loadSounds().then(()=>{play('confirm');$('soundInfo').textContent=`Audio ${ctx?ctx.state:'missing'} \u00b7 ${Object.keys(buf).length} of ${NAMES.length} sounds loaded. No sound? Check the iPad volume and that Silent mode is off.`});return}
+  const rs=e.target.closest('[data-reset]');if(rs){
+    if(!rs.classList.contains('sure')){rs.classList.add('sure');rs.dataset.label=rs.textContent;rs.textContent='Tap again to confirm';rs.style.background='#ff6b6b';rs.style.color='#1a0f12';play('deny',.6);
+      setTimeout(()=>{if(rs.isConnected&&rs.classList.contains('sure')){rs.classList.remove('sure');rs.textContent=rs.dataset.label;rs.style.background='';rs.style.color=''}},4000);return}
+    closeCockpit();stopHarvest();harvSound(false);
+    if(rs.dataset.reset==='journey'){Object.assign(S,{at:'haven',visited:['haven'],trip:null,harvest:null,sel:null,encySel:'haven',fuel:100});save();play('confirm');warp=0;renderAll();toast('Journey restarted at Port Haven')}
+    else{try{localStorage.removeItem('sq.v1');indexedDB.deleteDatabase('spacequest')}catch(err){}location.reload()}
+    return}
   if(e.target.id==='addCrew'){S.crew.push('');save();play('tap');renderCrew();renderHeader();const ins=$('crewList').querySelectorAll('input');ins[ins.length-1].focus();return}
   const rm=e.target.closest('[data-rm]');if(rm&&S.crew.length>1){S.crew.splice(+rm.dataset.rm,1);save();play('toggle');renderCrew();renderHeader()}
 });

@@ -1,4 +1,4 @@
-const CACHE='spacequest-v10';
+const CACHE='spacequest-v11';
 const FILES=['./',"apple-touch-icon.png","data/entries.js","data/sounds.js","data/universe.js","data/worlds.js","icon-512.png","index.html","js/cockpit.js","js/planet3d.js","lib/three.min.js","manifest.json"];
 self.addEventListener('install',e=>{e.waitUntil(caches.open(CACHE).then(c=>c.addAll(FILES)).then(()=>self.skipWaiting()))});
 self.addEventListener('activate',e=>{e.waitUntil(caches.keys().then(k=>Promise.all(k.filter(n=>n!==CACHE).map(n=>caches.delete(n)))).then(()=>self.clients.claim()))});
