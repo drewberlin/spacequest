@@ -297,6 +297,14 @@ nav button[aria-current=true]{color:var(--ink);border-color:var(--c);background:
 .card p{margin:0;color:var(--dim);font-size:16px}
 .card p+p{margin-top:6px}
 .empty{color:var(--dim);font-size:17px;margin:18px 0 0}
+.notes{display:grid;gap:10px;margin-bottom:12px}
+.note-card{padding:14px 16px;border-radius:14px;background:rgba(18,23,53,.65);border:1px solid var(--line);border-left:4px solid var(--log);max-width:70ch}
+.note-card p{margin:0 0 8px;font-size:17px;-webkit-user-select:text;user-select:text}
+.nmeta{display:flex;justify-content:space-between;align-items:center;gap:10px;color:var(--dim);font-size:14px}
+.ndel{min-height:40px;padding:0 12px;border-radius:10px;border:1px solid var(--line);background:transparent;color:var(--dim);font:600 14px var(--disp)}
+.ndel.sure{background:#ff6b6b;border-color:#ff6b6b;color:#1a0f12}
+.note-form{display:grid;gap:10px;max-width:70ch}
+.note-form textarea{min-height:120px;resize:vertical;font:17px/1.45 var(--body)}
 .golink{margin-top:12px;border-color:var(--ency);background:rgba(255,204,77,.12)}
 @media(max-width:860px){#st-ency.on{grid-template-columns:minmax(0,1fr);height:auto}.elist{grid-auto-flow:column;grid-auto-columns:220px;overflow-x:auto}.elist h3{display:none}.ehero{grid-template-columns:minmax(0,1fr)}.eviz{max-width:260px;margin:auto;width:100%}}
 </style>
@@ -370,13 +378,14 @@ function scanHTML(id){
 }
 
 /* ---------- state ---------- */
-const DEF={ship:'Rocinante',crew:['A','M','D'],shields:80,oxygen:95,fuel:100,station:'nav',sound:true,at:'haven',visited:['haven'],trip:null,harvest:null,sel:null,pilot:'auto',categories:['Plant','Animal','Artifact','Unknown'],bioFilter:'All'};
+const DEF={ship:'Rocinante',crew:['A','M','D'],shields:80,oxygen:95,fuel:100,station:'nav',sound:true,at:'haven',visited:['haven'],trip:null,harvest:null,sel:null,pilot:'auto',categories:['Plant','Animal','Artifact','Unknown'],bioFilter:'All',notes:{}};
 let S=Object.assign({},DEF);
 try{const raw=localStorage.getItem('sq.v1');if(raw)Object.assign(S,JSON.parse(raw))}catch(e){}
 const H=window.claude?.hot;
 if(H?.data&&H.data.ship)Object.assign(S,H.data);
 if(!BODY[S.at])S.at='haven';
 if(!Array.isArray(S.visited))S.visited=['haven'];
+if(!S.notes||typeof S.notes!=='object')S.notes={};
 let powered=!!H?.data?.powered;
 function save(){try{localStorage.setItem('sq.v1',JSON.stringify(S))}catch(e){}}
 H?.snapshot?.(()=>Object.assign({},S,{powered}));
@@ -604,13 +613,24 @@ function orbStyle(b){
 }
 function factRows(w){return w.facts?w.facts:w.t?[['Temperature',`${w.t[0]} to ${w.t[1]} \u00b0C`],['Gravity',`${w.g} \u00d7 Earth`],['Pressure',presLabel(w.p)],['Atmosphere',w.atm],['Day length',w.day]]:[]}
 function cards(list,c){return `<div class="cards">${list.map(([n,d])=>`<div class="card" style="--c:${c}"><b>${esc(n)}</b><p>${esc(d)}</p></div>`).join('')}</div>`}
+let noteOpen=false,noteWho=null,delArm=null;
+function notesHTML(id){
+  const list=S.notes[id]||[];
+  const items=list.map(n=>`<div class="note-card"><p>${esc(n.text).replace(/\n/g,'<br>')}</p><div class="nmeta"><span>${esc(n.by||'Crew')} \u00b7 ${fmtDate(n.t)}</span><button class="ndel${delArm===n.id?' sure':''}" data-delnote="${n.id}">${delArm===n.id?'Tap again to delete':'Delete'}</button></div></div>`).join('');
+  const crew=S.crew.filter(Boolean);
+  const form=noteOpen?`<div class="note-form"><div class="cats">${crew.map(c=>`<button class="cat" data-who="${esc(c)}" aria-pressed="${noteWho===c}" style="--cc:var(--log)">${esc(c)}</button>`).join('')}</div>
+    <textarea class="txt" id="noteText" maxlength="1500" placeholder="What did you see, find or decide here?"></textarea>
+    <div class="srow"><button class="btn" data-savenote="${id}" style="border-color:var(--log);background:rgba(198,155,255,.18);flex:1">Save note</button><button class="btn" data-cancelnote style="border-color:var(--line);background:transparent">Cancel</button></div></div>`
+    :`<button class="btn" data-addnote style="border-color:var(--log);background:rgba(198,155,255,.14)">+ Add a note</button>`;
+  return `<div class="sect" style="color:var(--log)">Crew notes</div>${items?`<div class="notes">${items}</div>`:''}${form}`;
+}
 function detailHTML(id){
   const b=BODY[id],w=WD[id]||{},e=ENT[id]||{},v=S.visited.includes(id);
   const chip=id===S.at&&!S.trip?'<span class="chip v">Ship is here</span>':v?'<span class="chip v">Visited</span>':'<span class="chip">Uncharted</span>';
   let h=`<div class="ehero"><div class="eviz" id="eviz"></div><div><div class="kind">${esc(w.type||'')}</div><h2>${esc(b.name)}</h2>${chip}<dl class="facts">${factRows(w).map(r=>`<dt>${esc(r[0])}</dt><dd${xtreme(r)?' class="x"':''}>${esc(r[1])}${xtreme(r)?'<small>Extreme</small>':''}</dd>`).join('')}</dl></div></div>`;
   if(!v){
     h+=`${w.hints?.length?`<div class="sect">Sensor notes</div><ul class="hints">${w.hints.map(x=>`<li>${esc(x)}</li>`).join('')}</ul>`:''}<p class="empty">Visit ${esc(b.name)} to complete this entry.</p>`;
-    return h;
+    return h+notesHTML(id);
   }
   if(e.about)h+=`<p class="about">${esc(e.about)}</p>`;
   if(e.story)h+=`<div class="story"><h3>${esc(e.story.title)}</h3><p>${esc(e.story.text)}</p></div>`;
@@ -619,8 +639,9 @@ function detailHTML(id){
   if(e.flora?.length)h+=`<div class="sect" style="color:var(--bio)">Plants</div>${cards(e.flora,'var(--bio)')}`;
   if(e.fauna?.length)h+=`<div class="sect" style="color:var(--status)">Animals</div>${cards(e.fauna,'var(--status)')}`;
   if(!e.flora&&!e.fauna&&!e.civ&&!isPhen(b)&&b.kind!=='base')h+=`<p class="empty">No life detected.</p>`;
-  return h;
+  return h+notesHTML(id);
 }
+function refreshDetail(keepScroll){const d=$('edetail');if(!d)return;const st=d.scrollTop;d.innerHTML=detailHTML(S.encySel);mountViz();if(keepScroll)d.scrollTop=st}
 function mountViz(){
   const host=$('eviz');if(!host)return;const b=BODY[S.encySel];
   if(isPhen(b)||b.kind==='base'||!window.Planet3D){window.Planet3D?.stop();host.innerHTML=`<svg viewBox="-4 -4 8 8" aria-hidden="true"><defs>${DEFS}</defs><g transform="scale(${b.kind==='base'?2:1.15})">${bodyArt(b)}</g></svg>`;return}
@@ -859,13 +880,20 @@ $('mapsvg').addEventListener('click',e=>{
   play('tap');save();renderSide();renderMap();
 });
 $('screen').addEventListener('click',e=>{
+  if(e.target.closest('[data-addnote]')){noteOpen=true;noteWho=noteWho||S.crew.filter(Boolean)[0]||null;delArm=null;play('tap');refreshDetail(true);const t=$('noteText');if(t){t.focus();t.scrollIntoView({block:'center'})}return}
+  const wb=e.target.closest('[data-who]');if(wb){noteWho=wb.dataset.who;play('tap');for(const x of document.querySelectorAll('[data-who]'))x.setAttribute('aria-pressed',x===wb);return}
+  if(e.target.closest('[data-cancelnote]')){noteOpen=false;play('toggle');refreshDetail(true);return}
+  const sv=e.target.closest('[data-savenote]');if(sv){const v=($('noteText')?.value||'').trim();if(!v){play('deny',.6);return}
+    const id=sv.dataset.savenote;(S.notes[id]=S.notes[id]||[]).push({id:'n'+Date.now().toString(36),text:v,by:noteWho,t:Date.now()});save();noteOpen=false;play('confirm',.7);refreshDetail(true);return}
+  const dn=e.target.closest('[data-delnote]');if(dn){const nid=dn.dataset.delnote;if(delArm!==nid){delArm=nid;play('deny',.6);refreshDetail(true);return}
+    const list=S.notes[S.encySel]||[];S.notes[S.encySel]=list.filter(n=>n.id!==nid);delArm=null;save();play('toggle');refreshDetail(true);return}
   const sm=e.target.closest('[data-sample]');if(sm){const x=samples.find(y=>y.id===sm.dataset.sample);if(x)openSample(x,false);return}
   const bf=e.target.closest('[data-filter]');if(bf){S.bioFilter=bf.dataset.filter;save();play('tap');renderBio();return}
   const bn=e.target.closest('#bioCats [data-newcat]');if(bn){newCatForm($('newCatWrap'),'bar');return}
   const ba=e.target.closest('#bioCats [data-addcat]');if(ba){addCat('bar');return}
   const pb=e.target.closest('[data-pilot]');if(pb){S.pilot=pb.dataset.pilot;save();play('toggle');renderSide();return}
   const md=e.target.closest('[data-mode]');if(md){setMode(md.dataset.mode);return}
-  const ei=e.target.closest('[data-e]');if(ei){S.encySel=ei.dataset.e;save();play('tap');renderEncy();$('edetail').scrollTop=0;return}
+  const ei=e.target.closest('[data-e]');if(ei){noteOpen=false;delArm=null;S.encySel=ei.dataset.e;save();play('tap');renderEncy();$('edetail').scrollTop=0;return}
   const ge=e.target.closest('[data-goency]');if(ge){S.encySel=ge.dataset.goency;save();play('tab',.8);show('ency');return}
   const hv=e.target.closest('[data-harv]');
   if(hv&&!hv.disabled){if(S.harvest)stopHarvest();else startHarvest();renderSide();if(S.station==='status')$('statusHarv').innerHTML=harvesterHTML();return}
