@@ -200,6 +200,7 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 
 <script src="data/universe.js"></script>
 <script src="data/worlds.js"></script>
+<script src="data/sounds.js"></script>
 <script>
 {
 const STATIONS=[
@@ -267,11 +268,28 @@ function visibleSet(){
 /* ---------- sound ---------- */
 let ctx,master,humSrc,humGain=null,harvSrc,chargeSnd;const buf={};
 const NAMES=['tap','tab','toggle','confirm','tick','boot','compute','power','hum','charge','flash','arrive','harvest','beep','deny'];
-async function loadSounds(){
-  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
-  ctx=new AC();master=ctx.createGain();master.gain.value=.9;master.connect(ctx.destination);
-  await Promise.all(NAMES.map(async n=>{try{const r=await fetch('sounds/'+n+'.mp3');const a=await r.arrayBuffer();buf[n]=await new Promise((ok,no)=>ctx.decodeAudioData(a,ok,no))}catch(e){}}));
+let soundState='off';
+/* must run synchronously inside a tap: iPad only unlocks audio during the tap itself */
+function unlockAudio(){
+  try{if(navigator.audioSession)navigator.audioSession.type='playback'}catch(e){}
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC){soundState='unsupported';return}
+  if(!ctx){ctx=new AC();master=ctx.createGain();master.gain.value=.9;master.connect(ctx.destination)}
+  try{const b=ctx.createBuffer(1,1,22050),s=ctx.createBufferSource();s.buffer=b;s.connect(ctx.destination);s.start(0)}catch(e){}
+  if(ctx.state!=='running'){try{ctx.resume()}catch(e){}}
 }
+function b64buf(str){const bin=atob(str),u=new Uint8Array(bin.length);for(let i=0;i<bin.length;i++)u[i]=bin.charCodeAt(i);return u.buffer}
+async function loadSounds(){
+  if(!ctx)return;
+  const src=window.SQ_SOUNDS||{};
+  await Promise.all(NAMES.map(async n=>{try{if(!buf[n]&&src[n])buf[n]=await new Promise((ok,no)=>ctx.decodeAudioData(b64buf(src[n]),ok,no))}catch(e){}}));
+  soundState=Object.keys(buf).length?'ready':'failed';
+}
+/* re-unlock after the app was in the background */
+addEventListener('pointerdown',()=>{
+  if(ctx&&ctx.state!=='running'){try{ctx.resume()}catch(e){}}
+  /* console reopened without the power button (reload): start audio on the first tap */
+  if(!ctx&&powered){unlockAudio();loadSounds().then(()=>{if(S.sound)hum(true);if(S.harvest)harvSound(true)})}
+},true);
 function play(n,vol=1,rate=1){
   if(!ctx||!buf[n])return null;
   const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=buf[n];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g).connect(master);s.start();
@@ -441,6 +459,7 @@ function renderStatus(){
       <label style="--c:var(--comms)">Oxygen<input type="range" id="oxygen" min="0" max="100" value="${S.oxygen}" style="--c:var(--comms);--p:${S.oxygen}%"></label>
     </div>
     <div style="margin-top:22px" id="statusHarv"></div>
+    <div style="margin-top:18px;display:flex;gap:14px;align-items:center;flex-wrap:wrap"><button class="btn" id="testSound" style="border-color:var(--comms);background:rgba(79,224,192,.12)">Test sound</button><span class="note" id="soundInfo" style="margin:0"></span></div>
   </div>
   <div class="pane"><h2>Ship and crew</h2>
     <label class="field"><span>Ship name</span><input class="txt" id="shipInput" maxlength="24" value="${esc(S.ship)}" autocomplete="off" enterkeyhint="done"></label>
@@ -535,6 +554,7 @@ $('mapsvg').addEventListener('click',e=>{
 $('screen').addEventListener('click',e=>{
   const hv=e.target.closest('[data-harv]');
   if(hv&&!hv.disabled){if(S.harvest)stopHarvest();else startHarvest();renderSide();if(S.station==='status')$('statusHarv').innerHTML=harvesterHTML();return}
+  if(e.target.id==='testSound'){unlockAudio();loadSounds().then(()=>{play('confirm');$('soundInfo').textContent=`Audio ${ctx?ctx.state:'missing'} \u00b7 ${Object.keys(buf).length} of ${NAMES.length} sounds loaded. No sound? Check the iPad volume and that Silent mode is off.`});return}
   if(e.target.id==='addCrew'){S.crew.push('');save();play('tap');renderCrew();renderHeader();const ins=$('crewList').querySelectorAll('input');ins[ins.length-1].focus();return}
   const rm=e.target.closest('[data-rm]');if(rm&&S.crew.length>1){S.crew.splice(+rm.dataset.rm,1);save();play('toggle');renderCrew();renderHeader()}
 });
@@ -577,8 +597,9 @@ function openConsole(){
   renderMap();
 }
 async function powerOn(){
+  unlockAudio();
   $('power').disabled=true;$('boot').classList.add('going');
-  try{await loadSounds();await ctx?.resume?.()}catch(e){}
+  try{await loadSounds();if(ctx&&ctx.state!=='running')await ctx.resume()}catch(e){}
   play('power');
   const crew=S.crew.filter(Boolean).join(', ')||'none';
   const lines=['Reactor','Life support','Jump drive','Bio lab','Comms array','Crew: '+crew];
