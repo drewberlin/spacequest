@@ -1,0 +1,297 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
+<title>SpaceQuest</title>
+<meta name="claude:search" content="SpaceQuest is a starship console for kids' pretend play about space travel, built for iPad. Tap Power on ship to boot the console, then switch between seven ship stations such as navigation, bio lab and ship status. It looks like glowing ship hardware on a deep indigo hull, with a starfield and sound effects. Similar to a sci-fi bridge or cockpit control panel.">
+<meta name="robots" content="noindex, nofollow">
+<link rel="manifest" href="manifest.json">
+<link rel="apple-touch-icon" href="apple-touch-icon.png">
+<meta name="apple-mobile-web-app-title" content="SpaceQuest">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#121735">
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=Atkinson+Hyperlegible:wght@400;700&family=Chakra+Petch:wght@500;600;700&display=swap" rel="stylesheet">
+<style>
+:root{color-scheme:dark;--hull:#121735;--panel:#1a2150;--panel2:#232c66;--line:rgba(170,185,255,.2);--ink:#eef1ff;--dim:#a3abdb;--acc:#5cc8ff;
+--nav:#5cc8ff;--ency:#ffcc4d;--bio:#9be15d;--status:#ff8a5c;--log:#c69bff;--comms:#4fe0c0;--trans:#ff7ab8;
+--disp:"Chakra Petch",system-ui,sans-serif;--body:"Atkinson Hyperlegible",system-ui,sans-serif}
+*{box-sizing:border-box;min-width:0;-webkit-tap-highlight-color:transparent}
+html,body{height:100%}
+body{margin:0;background:var(--hull);color:var(--ink);font:17px/1.5 var(--body);overflow:hidden;-webkit-user-select:none;user-select:none;-webkit-touch-callout:none}
+h1,h2,h3{font-family:var(--disp);font-weight:700;line-height:1.05;margin:0}
+button,input{font:inherit;color:inherit}
+button{cursor:pointer;touch-action:manipulation}
+:focus-visible{outline:3px solid var(--acc);outline-offset:3px}
+#sky{position:fixed;inset:0;width:100%;height:100%;z-index:0}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{animation:none!important;transition:none!important}}
+</style>
+</head>
+<body>
+<canvas id="sky" aria-hidden="true"></canvas>
+
+<style>
+#boot{position:fixed;inset:0;z-index:5;display:grid;place-items:center;padding:24px;text-align:center}
+#boot .card{display:grid;justify-items:center;gap:22px}
+#boot .game{font:600 18px var(--disp);color:var(--dim);letter-spacing:.06em}
+#boot h1{font-size:clamp(44px,9vw,92px);letter-spacing:.02em;text-shadow:0 0 28px rgba(92,200,255,.45)}
+#power{width:168px;height:168px;border-radius:50%;border:3px solid var(--nav);background:radial-gradient(circle at 50% 40%,#2a3a86,#141a40 70%);display:grid;place-items:center;gap:4px;box-shadow:0 0 0 10px rgba(92,200,255,.08),0 0 48px rgba(92,200,255,.35);animation:pulse 2.4s ease-in-out infinite}
+#power svg{width:58px;height:58px}
+#power span{font:600 16px var(--disp)}
+@keyframes pulse{50%{box-shadow:0 0 0 18px rgba(92,200,255,.04),0 0 70px rgba(92,200,255,.55)}}
+#bootlog{list-style:none;margin:0;padding:0;font:600 18px var(--disp);text-align:left;min-height:7.5em;display:grid;gap:4px}
+#bootlog li{display:flex;gap:18px;justify-content:space-between;opacity:0;transform:translateY(6px);transition:.25s}
+#bootlog li.on{opacity:1;transform:none}
+#bootlog b{color:var(--bio)}
+#boot.going #power{display:none}
+</style>
+<section id="boot">
+  <div class="card">
+    <div class="game">SpaceQuest</div>
+    <h1 id="bootName">Rocinante</h1>
+    <button id="power" aria-label="Power on ship">
+      <svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M12 3v8"/><path d="M6.3 7.3a8 8 0 1 0 11.4 0"/></svg>
+      <span>Power on ship</span>
+    </button>
+    <ul id="bootlog" aria-live="polite"></ul>
+  </div>
+</section>
+
+<style>
+#app{position:fixed;inset:0;z-index:2;display:grid;grid-template-rows:auto 1fr auto;padding:calc(env(safe-area-inset-top) + 12px) calc(env(safe-area-inset-right) + 16px) calc(env(safe-area-inset-bottom) + 12px) calc(env(safe-area-inset-left) + 16px);gap:12px;opacity:0;pointer-events:none;transition:opacity .6s}
+#app.on{opacity:1;pointer-events:auto}
+header{display:flex;align-items:center;gap:14px 22px;flex-wrap:wrap;padding:10px 18px;background:rgba(26,33,80,.82);border:1px solid var(--line);border-radius:18px;backdrop-filter:blur(6px)}
+#shipName{font-size:28px;margin-right:auto}
+#shipName small{display:block;font:600 14px var(--disp);color:var(--dim);margin-top:4px}
+.crew{display:flex;gap:8px}
+.crew span{width:40px;height:40px;border-radius:50%;display:grid;place-items:center;font:700 17px var(--disp);background:var(--panel2);border:2px solid var(--line);overflow:hidden;white-space:nowrap}
+.mini{display:flex;align-items:center;gap:10px;font:600 15px var(--disp);color:var(--dim)}
+.mini .bar{width:84px;height:10px;border-radius:6px;background:#0e1230;overflow:hidden}
+.mini .bar i{display:block;height:100%;background:var(--status);border-radius:6px}
+#sound{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:var(--panel2);display:grid;place-items:center}
+#sound svg{width:24px;height:24px}
+</style>
+<div id="app" aria-hidden="true">
+<header>
+  <h1 id="shipName">Rocinante<small id="stardate">Stardate</small></h1>
+  <div class="crew" id="crewChips" aria-label="Crew"></div>
+  <div class="mini" aria-label="Fuel">Fuel <span class="bar"><i id="fuelMini" style="width:100%"></i></span></div>
+  <button id="sound" aria-label="Engine sound on"></button>
+</header>
+
+<style>
+main{position:relative;overflow:auto;border-radius:22px;background:rgba(20,26,64,.86);border:1px solid var(--line);box-shadow:inset 0 0 0 1px rgba(255,255,255,.03),inset 0 0 60px color-mix(in srgb,var(--acc) 12%,transparent);transition:box-shadow .4s;-webkit-overflow-scrolling:touch}
+.station{display:none;min-height:100%;padding:26px}
+.station.on{display:block;animation:in .35s ease-out}
+@keyframes in{from{opacity:0;transform:scale(.985)}}
+.soon{min-height:100%;display:grid;place-items:center;text-align:center;gap:18px;align-content:center}
+.soon svg{width:min(34vmin,220px);height:auto;color:var(--acc);filter:drop-shadow(0 0 22px color-mix(in srgb,var(--acc) 55%,transparent))}
+.soon h2{font-size:clamp(34px,5vw,48px);color:var(--acc)}
+.soon p{margin:0;color:var(--dim);max-width:34ch}
+.scan{position:absolute;inset:0;pointer-events:none;background:repeating-linear-gradient(0deg,rgba(255,255,255,.025) 0 1px,transparent 1px 4px);border-radius:22px}
+</style>
+<main id="screen">
+  <div class="scan" aria-hidden="true"></div>
+</main>
+
+<style>
+nav{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:10px}
+nav button{--c:var(--nav);min-height:76px;border-radius:16px;border:2px solid transparent;background:rgba(26,33,80,.9);display:grid;justify-items:center;align-content:center;gap:6px;font:600 15px var(--disp);color:var(--dim);transition:transform .12s,background .2s,color .2s,border-color .2s}
+nav button svg{width:30px;height:30px;color:var(--c)}
+nav button:active{transform:scale(.95)}
+nav button[aria-current=true]{color:var(--ink);border-color:var(--c);background:color-mix(in srgb,var(--c) 18%,#1a2150);box-shadow:0 0 22px color-mix(in srgb,var(--c) 35%,transparent)}
+@media(max-width:700px){nav button span{display:none}nav button{min-height:58px}nav{gap:6px}header{padding:8px 12px}#shipName{font-size:22px}.mini{display:none}.station{padding:14px}}
+</style>
+<nav id="tabs" aria-label="Stations"></nav>
+</div>
+
+<style>
+.status{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:22px}
+@media(max-width:860px){.status{grid-template-columns:minmax(0,1fr)}}
+.pane{background:rgba(35,44,102,.55);border:1px solid var(--line);border-radius:18px;padding:20px}
+.pane h2{font-size:24px;margin-bottom:14px;color:var(--status)}
+.gauges{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;text-align:center}
+.gauge svg{width:100%;max-width:150px;height:auto}
+.gauge b{display:block;font:700 26px var(--disp)}
+.gauge span{color:var(--dim);font-size:15px}
+.sliders{display:grid;gap:18px;margin-top:20px}
+.sliders label{display:grid;grid-template-columns:7em minmax(0,1fr);align-items:center;gap:14px;font:600 17px var(--disp)}
+input[type=range]{-webkit-appearance:none;appearance:none;height:44px;background:transparent;width:100%}
+input[type=range]::-webkit-slider-runnable-track{height:14px;border-radius:8px;background:linear-gradient(90deg,var(--c) var(--p),#0e1230 var(--p))}
+input[type=range]::-webkit-slider-thumb{-webkit-appearance:none;width:36px;height:36px;margin-top:-11px;border-radius:50%;background:var(--ink);border:4px solid var(--c);box-shadow:0 0 14px var(--c)}
+input[type=range]::-moz-range-track{height:14px;border-radius:8px;background:linear-gradient(90deg,var(--c) var(--p),#0e1230 var(--p))}
+input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;background:var(--ink);border:4px solid var(--c)}
+.field{display:grid;gap:6px;margin-bottom:16px}
+.field span{font:600 15px var(--disp);color:var(--dim)}
+.txt{font-size:20px;padding:10px 14px;border-radius:12px;border:2px solid var(--line);background:#0f1435;width:100%;-webkit-user-select:text;user-select:text}
+.txt:focus{border-color:var(--status);outline:none}
+.crewlist{display:grid;gap:10px;margin:0 0 14px;padding:0;list-style:none}
+.crewlist li{display:grid;grid-template-columns:44px minmax(0,1fr) 44px;gap:10px;align-items:center}
+.crewlist .dot{width:44px;height:44px;border-radius:50%;display:grid;place-items:center;font:700 18px var(--disp);background:var(--panel2);border:2px solid var(--line)}
+.btn{min-height:48px;padding:0 18px;border-radius:12px;border:2px solid var(--status);background:color-mix(in srgb,var(--status) 15%,transparent);font:600 17px var(--disp)}
+.rm{width:44px;height:44px;border-radius:12px;border:1px solid var(--line);background:transparent;font-size:24px;line-height:1;color:var(--dim)}
+.note{color:var(--dim);font-size:15px;margin:10px 0 0}
+</style>
+
+<script>
+{
+const STATIONS=[
+ {id:'nav',name:'Navigation',stage:2,line:'The star map and jump drive come online in stage 2.',icon:'<circle cx="12" cy="12" r="9"/><path d="M12 3v3M12 18v3M3 12h3M18 12h3"/><path d="m9.5 14.5 1.5-5 5-1.5-1.5 5z"/>'},
+ {id:'ency',name:'Encyclopedia',stage:3,line:'Planet records load once the first worlds are charted in stage 3.',icon:'<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 1h13v-3"/><path d="M9 8h6M9 11h4"/>'},
+ {id:'bio',name:'Bio lab',stage:4,line:'Sample scanner arrives in stage 4. Start collecting leaves and berries now.',icon:'<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 15c2-2 4 1 8-1"/>'},
+ {id:'status',name:'Ship status',stage:1,icon:'<path d="M4 16a8 8 0 1 1 16 0"/><path d="m12 16 4-5"/><circle cx="12" cy="16" r="1.5"/><path d="M4 20h16"/>'},
+ {id:'log',name:"Ship's log",stage:6,line:'Voice recorder for ship\u2019s log entries comes online in stage 6.',icon:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'},
+ {id:'comms',name:'Comms',stage:7,line:'Ship-to-ship voice messages come online in stage 7.',icon:'<path d="M12 12v9"/><circle cx="12" cy="10" r="2"/><path d="M7.8 5.8a6 6 0 0 0 0 8.4M16.2 5.8a6 6 0 0 1 0 8.4M5 3a10 10 0 0 0 0 14M19 3a10 10 0 0 1 0 14"/>'},
+ {id:'trans',name:'Translator',stage:7,line:'Alien phrase books unlock on worlds with civilizations, from stage 7.',icon:'<path d="M4 5h11v9H9l-4 3v-3H4z"/><path d="M14 9h6v8h-1v3l-3-3h-4v-3"/><path d="M7 8l2 3 2-3M8 11h2"/>'}
+];
+const $=id=>document.getElementById(id);
+const esc=s=>String(s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const svg=p=>`<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${p}</svg>`;
+
+/* ---------- state ---------- */
+const DEF={ship:'Rocinante',crew:['A','M','D'],shields:80,oxygen:95,fuel:100,station:'status',sound:true};
+let S=Object.assign({},DEF);
+try{const raw=localStorage.getItem('sq.v1');if(raw)Object.assign(S,JSON.parse(raw))}catch(e){}
+const H=window.claude?.hot;
+if(H?.data&&H.data.ship)Object.assign(S,H.data);
+let powered=!!H?.data?.powered;
+function save(){try{localStorage.setItem('sq.v1',JSON.stringify(S))}catch(e){}}
+H?.snapshot?.(()=>Object.assign({},S,{powered}));
+
+/* ---------- sound ---------- */
+let ctx,master,humSrc,humGain;const buf={};
+const NAMES=['tap','tab','toggle','confirm','tick','boot','compute','power','hum'];
+async function loadSounds(){
+  const AC=window.AudioContext||window.webkitAudioContext;if(!AC)return;
+  ctx=new AC();master=ctx.createGain();master.gain.value=.9;master.connect(ctx.destination);
+  await Promise.all(NAMES.map(async n=>{try{const r=await fetch('sounds/'+n+'.mp3');const a=await r.arrayBuffer();buf[n]=await new Promise((ok,no)=>ctx.decodeAudioData(a,ok,no))}catch(e){}}));
+}
+function play(n,vol=1,rate=1){
+  if(!ctx||!buf[n])return;
+  const s=ctx.createBufferSource(),g=ctx.createGain();s.buffer=buf[n];s.playbackRate.value=rate;g.gain.value=vol;s.connect(g).connect(master);s.start();
+}
+function hum(on){
+  if(!ctx||!buf.hum)return;
+  if(on&&!humSrc){humSrc=ctx.createBufferSource();humSrc.buffer=buf.hum;humSrc.loop=true;humSrc.loopStart=.08;humSrc.loopEnd=buf.hum.duration-.08;humGain=ctx.createGain();humGain.gain.value=0;humSrc.connect(humGain).connect(master);humSrc.start(0,.08);humGain.gain.linearRampToValueAtTime(.22,ctx.currentTime+2)}
+  if(!on&&humSrc){const s=humSrc;humGain.gain.linearRampToValueAtTime(0,ctx.currentTime+.6);setTimeout(()=>{try{s.stop()}catch(e){}},700);humSrc=null}
+}
+const soundIcon=on=>svg(on?'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16.5 8.5a5 5 0 0 1 0 7M19 6a8.5 8.5 0 0 1 0 12"/>':'<path d="M4 9v6h4l5 4V5L8 9z"/><path d="m17 9 5 6M22 9l-5 6"/>');
+
+/* ---------- starfield ---------- */
+const cv=$('sky'),g2=cv.getContext('2d');let W,Hh,stars=[],warp=0;
+function size(){const d=Math.min(devicePixelRatio||1,2);W=cv.width=innerWidth*d;Hh=cv.height=innerHeight*d;stars=Array.from({length:170},()=>({x:Math.random()*W,y:Math.random()*Hh,z:Math.random()*.9+.1,t:Math.random()*6}))}
+size();addEventListener('resize',size);
+const still=matchMedia('(prefers-reduced-motion:reduce)').matches;
+function frame(t){
+  g2.fillStyle='#121735';g2.fillRect(0,0,W,Hh);
+  const grd=g2.createRadialGradient(W*.75,Hh*.2,0,W*.75,Hh*.2,W*.6);grd.addColorStop(0,'rgba(92,120,255,.16)');grd.addColorStop(1,'rgba(18,23,53,0)');g2.fillStyle=grd;g2.fillRect(0,0,W,Hh);
+  for(const s of stars){
+    if(!still)s.x-=s.z*(.25+warp*14);if(s.x<-40){s.x=W+20;s.y=Math.random()*Hh}
+    const a=.45+.55*Math.abs(Math.sin(t/900+s.t)),r=s.z*1.8*(devicePixelRatio>1?1.6:1);
+    g2.fillStyle=`rgba(225,232,255,${a*s.z})`;
+    if(warp>.05){g2.fillRect(s.x,s.y,r+warp*60*s.z,r*.8)}else{g2.beginPath();g2.arc(s.x,s.y,r,0,7);g2.fill()}
+  }
+  if(!document.hidden)requestAnimationFrame(frame);
+}
+requestAnimationFrame(frame);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden)requestAnimationFrame(frame)});
+
+/* ---------- header ---------- */
+function stardate(){const d=new Date(),s=new Date(d.getFullYear(),0,0),doy=Math.floor((d-s)/864e5);return `Stardate ${d.getFullYear()}.${String(doy).padStart(3,'0')}`}
+function renderHeader(){
+  $('shipName').firstChild.textContent=S.ship||'Unnamed ship';$('bootName').textContent=S.ship||'Unnamed ship';
+  $('stardate').textContent=stardate();
+  $('crewChips').innerHTML=S.crew.map(c=>`<span title="${esc(c)}">${esc((c||'?').slice(0,2))}</span>`).join('');
+  $('fuelMini').style.width=S.fuel+'%';
+  $('sound').innerHTML=soundIcon(S.sound);$('sound').setAttribute('aria-label',S.sound?'Engine sound on':'Engine sound off');
+}
+
+/* ---------- stations ---------- */
+$('tabs').innerHTML=STATIONS.map(s=>`<button data-id="${s.id}" style="--c:var(--${s.id})" aria-label="${esc(s.name)}">${svg(s.icon)}<span>${esc(s.name)}</span></button>`).join('');
+$('screen').insertAdjacentHTML('beforeend',STATIONS.map(s=>`<section class="station" id="st-${s.id}" aria-label="${esc(s.name)}">${s.id==='status'?'':`<div class="soon">${svg(s.icon)}<h2>${esc(s.name)}</h2><p>${esc(s.line)}</p></div>`}</section>`).join(''));
+
+function gauge(val,color,label,unit){
+  const a=Math.PI*1.5,r=52,c=2*Math.PI*r*.75,off=c*(1-val/100);
+  return `<div class="gauge"><svg viewBox="0 0 130 120"><circle cx="65" cy="65" r="${r}" fill="none" stroke="#0e1230" stroke-width="12" stroke-dasharray="${c} 999" transform="rotate(135 65 65)" stroke-linecap="round"/><circle cx="65" cy="65" r="${r}" fill="none" stroke="${color}" stroke-width="12" stroke-dasharray="${c-off} 999" transform="rotate(135 65 65)" stroke-linecap="round" style="filter:drop-shadow(0 0 6px ${color})"/></svg><b>${val}${unit}</b><span>${label}</span></div>`;
+}
+function renderStatus(){
+  const el=$('st-status');
+  el.innerHTML=`<div class="status">
+  <div class="pane"><h2>Systems</h2>
+    <div class="gauges" id="gauges"></div>
+    <div class="sliders">
+      <label style="--c:var(--nav)">Shields<input type="range" id="shields" min="0" max="100" value="${S.shields}" style="--c:var(--nav);--p:${S.shields}%"></label>
+      <label style="--c:var(--comms)">Oxygen<input type="range" id="oxygen" min="0" max="100" value="${S.oxygen}" style="--c:var(--comms);--p:${S.oxygen}%"></label>
+    </div>
+    <p class="note">The Hydrogen Harvester and fuel use arrive with the jump drive in stage 2.</p>
+  </div>
+  <div class="pane"><h2>Ship and crew</h2>
+    <label class="field"><span>Ship name</span><input class="txt" id="shipInput" maxlength="24" value="${esc(S.ship)}" autocomplete="off" enterkeyhint="done"></label>
+    <div class="field"><span>Crew</span></div>
+    <ul class="crewlist" id="crewList"></ul>
+    <button class="btn" id="addCrew">Add crew member</button>
+  </div></div>`;
+  renderGauges();renderCrew();
+}
+function renderGauges(){const g=$('gauges');if(g)g.innerHTML=gauge(S.fuel,'#ff8a5c','Fuel','%')+gauge(S.shields,'#5cc8ff','Shields','%')+gauge(S.oxygen,'#4fe0c0','Oxygen','%')}
+function renderCrew(){
+  $('crewList').innerHTML=S.crew.map((c,i)=>`<li><span class="dot">${esc((c||'?').slice(0,2))}</span><input class="txt" data-i="${i}" maxlength="16" value="${esc(c)}" aria-label="Crew member ${i+1}" autocomplete="off" enterkeyhint="done"><button class="rm" data-rm="${i}" aria-label="Remove ${esc(c)}"${S.crew.length<2?' disabled style="opacity:.3"':''}>&times;</button></li>`).join('');
+  $('addCrew').style.display=S.crew.length>=6?'none':'';
+}
+function show(id){
+  S.station=id;save();
+  document.documentElement.style.setProperty('--acc',`var(--${id})`);
+  for(const b of $('tabs').children)b.setAttribute('aria-current',b.dataset.id===id);
+  for(const s of document.querySelectorAll('.station'))s.classList.toggle('on',s.id==='st-'+id);
+  $('screen').scrollTop=0;
+}
+
+/* ---------- events ---------- */
+$('tabs').addEventListener('click',e=>{const b=e.target.closest('button');if(!b||b.dataset.id===S.station)return;play('tab',.8);show(b.dataset.id)});
+$('sound').addEventListener('click',()=>{S.sound=!S.sound;save();play('toggle');hum(S.sound);renderHeader()});
+let lastTick=0;
+$('screen').addEventListener('input',e=>{
+  const t=e.target;
+  if(t.type==='range'){S[t.id]=+t.value;t.style.setProperty('--p',t.value+'%');renderGauges();const n=performance.now();if(n-lastTick>70){play('tick',.7,.8+t.value/200);lastTick=n}save();return}
+  if(t.id==='shipInput'){S.ship=t.value;save();renderHeader();return}
+  if(t.dataset.i){S.crew[+t.dataset.i]=t.value;save();renderHeader();const d=t.previousElementSibling;d.textContent=(t.value||'?').slice(0,2)}
+});
+$('screen').addEventListener('change',e=>{if(e.target.classList.contains('txt'))play('confirm',.7)});
+$('screen').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.classList.contains('txt'))e.target.blur()});
+$('screen').addEventListener('click',e=>{
+  if(e.target.id==='addCrew'){S.crew.push('');save();play('tap');renderCrew();renderHeader();const ins=$('crewList').querySelectorAll('input');ins[ins.length-1].focus();return}
+  const rm=e.target.closest('[data-rm]');if(rm&&S.crew.length>1){S.crew.splice(+rm.dataset.rm,1);save();play('toggle');renderCrew();renderHeader()}
+});
+
+/* ---------- power on ---------- */
+function openConsole(){
+  $('boot').style.display='none';$('app').classList.add('on');$('app').removeAttribute('aria-hidden');powered=true;
+}
+async function powerOn(){
+  $('power').disabled=true;$('boot').classList.add('going');
+  const loading=loadSounds();
+  try{await loading;await ctx?.resume?.()}catch(e){}
+  play('power');
+  const crew=S.crew.filter(Boolean).join(', ')||'none';
+  const lines=['Reactor','Life support','Jump drive','Bio lab','Comms array','Crew: '+crew];
+  const log=$('bootlog');log.innerHTML=lines.map((l,i)=>`<li><span>${esc(l)}</span><b>${i===5?'aboard':'online'}</b></li>`).join('');
+  const items=[...log.children];
+  for(let i=0;i<items.length;i++){await new Promise(r=>setTimeout(r,still?60:330));items[i].classList.add('on');play('boot',.6,1+i*.06)}
+  play('compute',.35);
+  if(!still){for(let k=0;k<=20;k++){warp=Math.sin(k/20*Math.PI)*.6;await new Promise(r=>setTimeout(r,30))}warp=0}
+  await new Promise(r=>setTimeout(r,still?50:350));
+  openConsole();if(S.sound)hum(true);play('confirm',.6);
+}
+$('power').addEventListener('click',powerOn);
+
+renderHeader();renderStatus();show(S.station||'status');
+if(powered)openConsole();
+setInterval(()=>{$('stardate').textContent=stardate()},60000);
+if('serviceWorker' in navigator&&location.hostname.endsWith('github.io')){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
+}
+</script>
+</body>
+</html>
