@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, user-scalable=no">
 <title>SpaceQuest</title>
-<meta name="claude:search" content="SpaceQuest is a starship console for kids' pretend play about space travel, built for iPad. The crew jumps between planets on a star map in real time, flies manually in a cockpit view with meteors and passing ships, reads an encyclopedia with rotating 3D planets, and photographs samples in a bio lab. It looks like glowing ship hardware on a deep indigo hull, with sound effects. Similar to a sci-fi bridge or cockpit control panel.">
+<meta name="claude:search" content="SpaceQuest is a starship console for kids' pretend play about space travel, built for two linked iPads. The crew jumps between planets on a star map in real time, flies manually in a cockpit view, reads an encyclopedia with 3D planets and story clues, sends probes from an observatory, photographs samples in a bio lab, records a ship's log, decodes alien phrase books and talks between consoles. It looks like glowing ship hardware on a deep indigo hull. Similar to a sci-fi bridge or cockpit control panel.">
 <meta name="robots" content="noindex, nofollow">
 <link rel="manifest" href="manifest.json">
 <link rel="apple-touch-icon" href="apple-touch-icon.png">
@@ -238,7 +238,8 @@ nav button[aria-current=true]{color:var(--ink);border-color:var(--c);background:
 .entry .pl{width:56px;height:56px;border-radius:50%;border:2px solid var(--log);background:rgba(198,155,255,.15);display:grid;place-items:center}
 .entry .pl svg{width:26px;height:26px}
 .entry.playing{border-color:var(--log);box-shadow:0 0 18px rgba(198,155,255,.35)}
-.wave{width:100%;height:34px;display:block;color:var(--log)}
+.wave{width:100%;height:34px;display:block;color:inherit}
+.entry>div{color:var(--log)}
 .emeta{font-size:14px;color:var(--dim);margin-top:2px}
 .emeta b{color:var(--ink);font:600 15px var(--disp)}
 .stag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:rgba(255,204,77,.15);color:var(--ency);font:600 13px var(--disp)}
@@ -316,6 +317,7 @@ nav button[aria-current=true]{color:var(--ink);border-color:var(--c);background:
 .facts dd{margin:0;font:700 18px var(--disp);text-align:right}
 .chip{display:inline-block;margin-top:10px;padding:4px 12px;border-radius:999px;font:600 14px var(--disp);background:rgba(255,204,77,.15);color:var(--ency);border:1px solid rgba(255,204,77,.4)}
 .chip.v{background:rgba(155,225,93,.13);color:var(--bio);border-color:rgba(155,225,93,.4)}
+#syncDot[data-st=on]{background:rgba(79,224,192,.15);color:var(--comms);border-color:rgba(79,224,192,.5)}#syncDot[data-st=err]{background:rgba(255,107,107,.15);color:#ffb3b3;border-color:rgba(255,107,107,.5)}
 .chip.far{background:rgba(255,138,92,.13);color:var(--status);border-color:rgba(255,138,92,.4)}
 .hint{color:var(--dim);margin:0;font-size:16px}
 .scanbox{margin-top:14px;padding-top:12px;border-top:1px solid var(--line)}
@@ -415,6 +417,7 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 <script src="js/planet3d.js"></script>
 <script src="js/cockpit.js"></script>
 <script src="js/observatory.js"></script>
+<script src="lib/supabase.js"></script>
 <script>
 {
 const STATIONS=[
@@ -423,7 +426,7 @@ const STATIONS=[
  {id:'bio',name:'Bio lab',icon:'<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 15c2-2 4 1 8-1"/>'},
  {id:'status',name:'Ship status',icon:'<path d="M4 16a8 8 0 1 1 16 0"/><path d="m12 16 4-5"/><circle cx="12" cy="16" r="1.5"/><path d="M4 20h16"/>'},
  {id:'log',name:"Ship's log",icon:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'},
- {id:'comms',name:'Comms',line:'Ship-to-ship voice messages come online in stage 7.',icon:'<path d="M12 12v9"/><circle cx="12" cy="10" r="2"/><path d="M7.8 5.8a6 6 0 0 0 0 8.4M16.2 5.8a6 6 0 0 1 0 8.4M5 3a10 10 0 0 0 0 14M19 3a10 10 0 0 1 0 14"/>'},
+ {id:'comms',name:'Comms',icon:'<path d="M12 12v9"/><circle cx="12" cy="10" r="2"/><path d="M7.8 5.8a6 6 0 0 0 0 8.4M16.2 5.8a6 6 0 0 1 0 8.4M5 3a10 10 0 0 0 0 14M19 3a10 10 0 0 1 0 14"/>'},
  {id:'trans',name:'Translator',icon:'<path d="M4 5h11v9H9l-4 3v-3H4z"/><path d="M14 9h6v8h-1v3l-3-3h-4v-3"/><path d="M7 8l2 3 2-3M8 11h2"/>'}
 ];
 const U=window.SQ_UNIVERSE||[];
@@ -448,7 +451,7 @@ function scanHTML(id){
 }
 
 /* ---------- state ---------- */
-const DEF={ship:'Rocinante',crew:['A','M','D'],shields:80,oxygen:95,fuel:100,station:'nav',sound:true,at:'haven',visited:['haven'],trip:null,harvest:null,sel:null,pilot:'auto',categories:['Plant','Animal','Artifact','Unknown'],bioFilter:'All',notes:{},visits:{},resolved:{},decoded:{},probes:{},logAs:null,transSel:null};
+const DEF={ship:'Rocinante',crew:['A','M','D'],shields:80,oxygen:95,fuel:100,station:'nav',sound:true,at:'haven',visited:['haven'],trip:null,harvest:null,sel:null,pilot:'auto',categories:['Plant','Animal','Artifact','Unknown'],bioFilter:'All',notes:{},visits:{},resolved:{},decoded:{},probes:{},notesDel:[],recLock:null,logAs:null,transSel:null};
 let S=Object.assign({},DEF);
 try{const raw=localStorage.getItem('sq.v1');if(raw)Object.assign(S,JSON.parse(raw))}catch(e){}
 const H=window.claude?.hot;
@@ -458,7 +461,7 @@ if(!Array.isArray(S.visited))S.visited=['haven'];
 if(!S.notes||typeof S.notes!=='object')S.notes={};
 for(const k of ['visits','resolved','decoded','probes'])if(!S[k]||typeof S[k]!=='object')S[k]={};
 let powered=!!H?.data?.powered;
-function save(){try{localStorage.setItem('sq.v1',JSON.stringify(S))}catch(e){}}
+function save(){try{localStorage.setItem('sq.v1',JSON.stringify(S))}catch(e){}window.SYNC?.changed()}
 H?.snapshot?.(()=>Object.assign({},S,{powered}));
 
 /* ---------- fuel and travel ---------- */
@@ -753,15 +756,18 @@ function renderEncy(){
 addEventListener('resize',()=>{if(S.station==='ency')window.Planet3D?.resize()});
 
 /* ---------- bio lab ---------- */
-const DB=(()=>{let db=null,mem=null;const STORES=['samples','log'];
-  const open=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('spacequest',2);r.onupgradeneeded=()=>{for(const n of STORES)if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n,{keyPath:'id'})};r.onsuccess=()=>ok(db=r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
+const DB=(()=>{let db=null,mem=null;const STORES=['samples','log','comms'];
+  const open=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('spacequest',3);r.onupgradeneeded=()=>{for(const n of STORES)if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n,{keyPath:'id'})};r.onsuccess=()=>ok(db=r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
   async function tx(st,mode,fn){if(!db)await open();return new Promise((ok,no)=>{const t=db.transaction(st,mode),req=fn(t.objectStore(st));t.oncomplete=()=>ok(req&&req.result);t.onerror=()=>no(t.error)})}
   const m=st=>{mem=mem||{};return mem[st]=mem[st]||new Map()};
   async function safe(fn,fb){if(mem)return fb();try{return await fn()}catch(e){mem=mem||{};return fb()}}
   const api=st=>({
     all:()=>safe(()=>tx(st,'readonly',s=>s.getAll()),()=>[...m(st).values()]),
-    put:o=>safe(()=>tx(st,'readwrite',s=>s.put(o)),()=>m(st).set(o.id,o)),
-    del:id=>safe(()=>tx(st,'readwrite',s=>s.delete(id)),()=>m(st).delete(id))
+    putQuiet:o=>safe(()=>tx(st,'readwrite',s=>s.put(o)),()=>m(st).set(o.id,o)),
+    delQuiet:id=>safe(()=>tx(st,'readwrite',s=>s.delete(id)),()=>m(st).delete(id)),
+    get:id=>safe(()=>tx(st,'readonly',s=>s.get(id)),()=>m(st).get(id)),
+    put(o){return this.putQuiet(o).then(r=>{window.onLocalItem?.(st,'put',o.id);return r})},
+    del(id){return this.delQuiet(id).then(r=>{window.onLocalItem?.(st,'del',id);return r})}
   });
   const sm=api('samples');
   return Object.assign(sm,{store:api,get memOnly(){return !!mem}});
@@ -838,6 +844,7 @@ $('sheet').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='new
 /* ---------- ship's log ---------- */
 const LOG=DB.store('log');let logs=[],logsLoaded=false,rec=null,logStory=null,player=null,playQueue=[];
 const MAXREC=180000;
+let SYNCDEV;try{SYNCDEV=localStorage.getItem('sq.dev')||('d'+Math.random().toString(36).slice(2,9));localStorage.setItem('sq.dev',SYNCDEV)}catch(e){SYNCDEV='d'+Math.random().toString(36).slice(2,9)}
 async function loadLogs(){logs=(await LOG.all()).sort((a,b)=>a.created-b.created);logsLoaded=true}
 function peaksSVG(pk){const n=pk.length;return `<svg class="wave" viewBox="0 0 ${n} 20" preserveAspectRatio="none" aria-hidden="true">${pk.map((v,i)=>`<rect x="${i+.15}" y="${10-v*9.5}" width=".7" height="${Math.max(.4,v*19)}" fill="currentColor"/>`).join('')}</svg>`}
 const playIcon='<path d="M8 5v14l11-7z" fill="currentColor"/>',stopIcon='<rect x="7" y="7" width="10" height="10" fill="currentColor"/>';
@@ -845,12 +852,12 @@ function renderLog(){
   const el=$('st-log');
   if(!logsLoaded){loadLogs().then(renderLog);return}
   if(!S.logAs||!S.crew.includes(S.logAs))S.logAs=S.crew.filter(Boolean)[0]||null;
-  const recOn=!!rec&&rec.state==='rec',busyP=!!rec&&rec.state==='proc';
+  const recOn=!!rec&&rec.state==='rec',busyP=!!rec&&rec.state==='proc',other=S.recLock&&S.recLock.dev!==SYNCDEV&&S.recLock.until>Date.now();
   el.innerHTML=`<div class="loghead"><h2>Ship's log<small>${logs.length} entr${logs.length===1?'y':'ies'}</small></h2>${logs.length?`<button class="btn" data-playall style="border-color:var(--log);background:rgba(198,155,255,.14)">Play the whole log</button>`:''}</div>
-  <div class="recpanel"><button id="recBtn" class="${recOn?'on':''}" ${busyP?'disabled':''} aria-label="${recOn?'Stop recording':'Start recording'}">${recOn?'Stop':'Record'}</button>
+  <div class="recpanel"><button id="recBtn" class="${recOn?'on':''}" ${busyP||other?'disabled':''} aria-label="${recOn?'Stop recording':'Start recording'}">${recOn?'Stop':'Record'}</button>
     <div>${logStory?`<div class="banner">Log entry for ${esc(BODY[logStory].name)}: tell the log what the crew did.</div>`:''}
     <div class="rectime" id="recTime">${recOn?mmss(Date.now()-rec.t0).replace(/^/,''):'0:00'} <small>/ 3:00</small></div>
-    <div class="recstat" id="recStat">${busyP?'Trimming the silences...':recOn?'Recording. Tap Stop when you are done.':'One person records at a time. Entries can be up to 3 minutes long.'}</div>
+    <div class="recstat" id="recStat">${other?`${esc(S.recLock.by||'Someone')} is recording on the other console. Wait until they finish.`:busyP?'Trimming the silences...':recOn?'Recording. Tap Stop when you are done.':'One person records at a time. Entries can be up to 3 minutes long.'}</div>
     <div class="cats"><span class="kind" style="margin-right:4px">Speaking:</span>${S.crew.filter(Boolean).map(c=>`<button class="cat" data-logas="${esc(c)}" aria-pressed="${S.logAs===c}" style="--cc:var(--log)" ${recOn||busyP?'disabled':''}>${esc(c)}</button>`).join('')}</div></div></div>
   <div class="entries">${logs.length?logs.map(x=>`<div class="entry" data-entry="${x.id}"><button class="pl" data-playlog="${x.id}" aria-label="Play entry">${svg(playIcon)}</button><div>${peaksSVG(x.peaks||[])}<div class="emeta"><b>${esc(x.by||'Crew')}</b> \u00b7 ${esc(x.placeName)} \u00b7 ${esc(x.stardate)} \u00b7 ${mmss(x.dur*1000)}${x.story?`<span class="stag">${esc(BODY[x.story]?.name||'')} story</span>`:''}</div></div>${x.by===S.logAs?`<button class="ndel" data-dellog="${x.id}">Delete</button>`:'<span></span>'}</div>`).join(''):'<p class="empty">No entries yet. Pick who is speaking, tap Record, and tell the log what happened today.</p>'}</div>
   ${DB.memOnly?'<p class="note">Log entries can\u2019t be stored in this preview. The installed app keeps them.</p>':''}`;
@@ -895,13 +902,13 @@ async function startRec(){
   if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('The microphone is not available here. Use the installed app.');return}
   let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){toast('The microphone is blocked. Allow it in the iPad settings for Safari.');return}
   const mr=new MediaRecorder(stream),chunks=[];mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
-  rec={state:'rec',t0:Date.now(),mr,stream,chunks,by:S.logAs};
+  rec={state:'rec',t0:Date.now(),mr,stream,chunks,by:S.logAs};S.recLock={by:S.logAs,dev:SYNCDEV,until:Date.now()+MAXREC+15000};save();
   mr.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const r=rec;r.state='proc';renderLog();
     const res=await processRecording(new Blob(chunks,{type:mr.mimeType||'audio/mp4'}));
     if(res){const placeId=S.trip?null:S.at,x={id:'l'+Date.now().toString(36),created:Date.now(),by:r.by,place:placeId,placeName:placeId?BODY[placeId].name:'In transit',stardate:stardate().replace('Stardate ',''),...res};
       if(logStory){x.story=logStory;S.resolved[logStory]={...(S.resolved[logStory]||{t:Date.now()}),logId:x.id};logStory=null;save()}
       await LOG.put(x);logs.push(x);play('confirm',.7);toast('Log entry saved')}
-    rec=null;renderLog()};
+    rec=null;if(S.recLock?.dev===SYNCDEV){S.recLock=null;save()}renderLog()};
   mr.start(250);hum(false);play('beep',.5);renderLog();
   rec.timer=setInterval(()=>{if(!rec||rec.state!=='rec')return;const el=$('recTime');const t=Date.now()-rec.t0;if(el)el.firstChild.textContent=mmss(t)+' ';if(t>=MAXREC)stopRec()},250);
 }
@@ -1031,6 +1038,141 @@ $('obsGo').addEventListener('click',launchProbe);
 addEventListener('resize',()=>{if(obsId)window.Observatory?.resize()});
 $('screen').addEventListener('click',e=>{const ob=e.target.closest('[data-obs]');if(ob){openObs(ob.dataset.obs)}});
 
+/* ---------- comms ---------- */
+const COM=DB.store('comms');let comms=[],commsLoaded=false,crec=null;
+async function loadComms(){comms=(await COM.all()).sort((a,b)=>a.created-b.created);commsLoaded=true}
+function renderComms(){
+  const el=$('st-comms');if(!commsLoaded){loadComms().then(renderComms);return}
+  if(!S.logAs||!S.crew.includes(S.logAs))S.logAs=S.crew.filter(Boolean)[0]||null;
+  const linked=SYNC.linked(),recOn=!!crec&&crec.state==='rec';
+  el.innerHTML=`<div class="loghead"><h2 style="color:var(--comms)">Comms<small>${linked?'Linked to the other console':'Not linked'}</small></h2></div>
+  ${linked?'':'<div class="banner" style="color:var(--comms);border-color:rgba(79,224,192,.4);background:rgba(79,224,192,.1)">Comms need both consoles linked. Set it up under Ship status, Link the consoles.</div>'}
+  <div class="recpanel" style="--log:var(--comms)"><button id="talkBtn" class="${recOn?'on':''}" style="width:150px;height:150px;border-radius:50%;border:4px solid var(--comms);background:${recOn?'radial-gradient(circle,#fff 0 16%,#22b89a 18% 100%)':'radial-gradient(circle,#4fe0c0 0 26%,#103a35 28% 100%)'};font:700 17px var(--disp);color:#fff;touch-action:none" ${linked?'':'disabled'} aria-label="Hold to talk">${recOn?'Release to send':'Hold to talk'}</button>
+    <div><div class="recstat">${recOn?'Talking... let go to send.':'Hold the button, say your message, then let go. It plays on the other console.'}</div>
+    <div class="cats"><span class="kind" style="margin-right:4px">Speaking:</span>${S.crew.filter(Boolean).map(c=>`<button class="cat" data-logas="${esc(c)}" aria-pressed="${S.logAs===c}" style="--cc:var(--comms)">${esc(c)}</button>`).join('')}</div></div></div>
+  <div class="entries">${comms.length?comms.slice(-40).map(x=>`<div class="entry" data-entry="${x.id}" style="border-left-color:var(--comms)"><button class="pl" data-playcomm="${x.id}" aria-label="Play message" style="border-color:var(--comms)">${svg(playIcon)}</button><div style="color:var(--comms)">${peaksSVG(x.peaks||[])}<div class="emeta"><b>${esc(x.by||'Crew')}</b> \u00b7 ${x.dev===SYNCDEV?'sent':'received'} \u00b7 ${new Date(x.created).toLocaleTimeString(undefined,{hour:'2-digit',minute:'2-digit'})} \u00b7 ${mmss(x.dur*1000)}</div></div><span></span></div>`).join(''):'<p class="empty">No messages yet.</p>'}</div>`;
+}
+async function startTalk(){
+  unlockAudio();if(!SYNC.linked())return;
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('The microphone is not available here. Use the installed app.');return}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){toast('The microphone is blocked. Allow it in the iPad settings for Safari.');return}
+  const mr=new MediaRecorder(stream),chunks=[];mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  crec={state:'rec',mr,stream,t0:Date.now(),by:S.logAs};
+  mr.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const r=crec;crec=null;renderComms();
+    if(Date.now()-r.t0<500)return;
+    const res=await processRecording(new Blob(chunks,{type:mr.mimeType||'audio/mp4'}));
+    if(res){const x={id:'c'+Date.now().toString(36)+Math.random().toString(36).slice(2,5),created:Date.now(),by:r.by,dev:SYNCDEV,...res};await COM.put(x);comms.push(x);play('confirm',.5);renderComms()}};
+  mr.start(200);play('beep',.5,1.3);renderComms();
+  crec.timer=setTimeout(stopTalk,30000);
+}
+function stopTalk(){if(!crec||crec.state!=='rec')return;clearTimeout(crec.timer);crec.state='stop';try{crec.mr.stop()}catch(e){}}
+function playComm(id){const x=comms.find(c=>c.id===id);if(!x||!x.blob)return;stopPlayer();const u=URL.createObjectURL(x.blob),a=new Audio(u);player=a;a.onended=()=>{URL.revokeObjectURL(u);player=null};a.play().catch(()=>{})}
+$('screen').addEventListener('pointerdown',e=>{if(e.target.closest('#talkBtn:not(:disabled)')){e.preventDefault();startTalk()}});
+for(const ev of ['pointerup','pointercancel'])addEventListener(ev,()=>{if(crec&&crec.state==='rec')stopTalk()});
+$('screen').addEventListener('click',e=>{const pc=e.target.closest('[data-playcomm]');if(pc)playComm(pc.dataset.playcomm)});
+$('screen').addEventListener('contextmenu',e=>{if(e.target.closest('#talkBtn'))e.preventDefault()});
+
+/* ---------- sync between the two consoles (Supabase) ---------- */
+const SYNC=window.SYNC=(()=>{
+  const SHARED=['epoch','ship','crew','shields','oxygen','fuel','at','visited','visits','trip','harvest','categories','notes','notesDel','resolved','decoded','probes','recLock'];
+  let cfg=null,sb=null,chan=null,pushT=null,applying=false,state='off',lastPushed='',outbox=[];
+  try{cfg=JSON.parse(localStorage.getItem('sq.sync')||'null');outbox=JSON.parse(localStorage.getItem('sq.outbox')||'[]')}catch(e){}
+  const saveOut=()=>{try{localStorage.setItem('sq.outbox',JSON.stringify(outbox))}catch(e){}};
+  const snap=()=>{const o={};for(const k of SHARED)o[k]=S[k];return o};
+  const STORE={samples:DB,log:LOG,comms:COM},KIND={samples:'sample',log:'log',comms:'comm'},EXT={samples:'jpg',log:'wav',comms:'wav'};
+  function setState(st){state=st;const d=$('syncDot');if(d){d.dataset.st=st;d.textContent=st==='on'?'Linked':st==='off'?'Not linked':st==='err'?'Connection problem':'Connecting...'}}
+  function merge(r){
+    const old={trip:S.trip};
+    const le=S.epoch||0,re=r.epoch||0;
+    if(re<le)return old; /* the other console still has a journey that was restarted here */
+    if(re>le){for(const k of SHARED)if(k in r)S[k]=r[k];return old}
+    const un=(a,b)=>[...new Set([...(a||[]),...(b||[])])];
+    const tomb=new Set(un(S.notesDel,r.notesDel));
+    const notes={};for(const src of [S.notes||{},r.notes||{}])for(const k in src)for(const n of src[k]||[]){if(tomb.has(n.id))continue;(notes[k]=notes[k]||[]);if(!notes[k].some(x=>x.id===n.id))notes[k].push(n)}
+    for(const k in notes)notes[k].sort((a,b)=>a.t-b.t);
+    const visits={...(S.visits||{})};for(const k in r.visits||{})visits[k]=Math.max(visits[k]||0,r.visits[k]);
+    const probes={...(S.probes||{})};for(const k in r.probes||{})probes[k]=Math.max(probes[k]||0,r.probes[k]);
+    const decoded={...(S.decoded||{})};for(const k in r.decoded||{})decoded[k]=un(decoded[k],r.decoded[k]);
+    for(const k of ['ship','crew','shields','oxygen','fuel','at','trip','harvest','resolved','recLock'])if(k in r)S[k]=r[k];
+    Object.assign(S,{notes,notesDel:[...tomb].slice(-300),visits,probes,decoded,visited:un(S.visited,r.visited),categories:un(S.categories,r.categories)});
+    return old;
+  }
+  function apply(r){
+    if(!r)return;applying=true;const old=merge(r);try{localStorage.setItem('sq.v1',JSON.stringify(S))}catch(e){}applying=false;
+    lastPushed=JSON.stringify(snap());
+    if(JSON.stringify(snap())!==JSON.stringify(Object.fromEntries(SHARED.map(k=>[k,r[k]]))))schedule();
+    if((r.epoch||0)<(S.epoch||0)){schedule();return}
+    if(!old.trip&&S.trip&&S.trip.arr>Date.now()&&powered&&!busy){busy=true;$('app').classList.add('jumping');play('flash',.8);(async()=>{if(!still){await rampWarp(1,1600);await flash();await rampWarp(.1,1200)}$('app').classList.remove('jumping');busy=false;renderAll();toast(`Jump started from the other console. Arriving at ${BODY[S.trip.to].name} in ${mmss(S.trip.arr-Date.now())}`)})()}
+    else if(old.trip&&!S.trip){warp=0;closeCockpit();toast(`Arrived at ${BODY[S.at].name}`)}
+    if(S.harvest&&!harvSrc&&powered)harvSound(true);if(!S.harvest&&harvSrc)harvSound(false);
+    renderHeader();renderSide();renderMap();
+    if(S.station==='status')renderStatus();if(S.station==='ency')renderEncy();if(S.station==='log')renderLog();if(S.station==='trans')renderTrans();
+  }
+  function schedule(){if(!sb||applying)return;clearTimeout(pushT);pushT=setTimeout(push,700)}
+  async function push(){if(!sb)return;const st=snap(),j=JSON.stringify(st);if(j===lastPushed)return;
+    const {error}=await sb.from('ships').upsert({code:cfg.code,state:st,updated_at:new Date().toISOString(),updated_by:SYNCDEV});if(!error)lastPushed=j;else setState('err')}
+  /* items: photos, log entries, comms clips */
+  function queue(st,op,id){if(!STORE[st])return;outbox=outbox.filter(o=>!(o.st===st&&o.id===id));outbox.push({st,op,id});saveOut();flush()}
+  let flushing=false;
+  async function flush(){
+    if(!sb||flushing||state!=='on')return;flushing=true;
+    try{while(outbox.length){const o=outbox[0],path=`${cfg.code}/${o.st}/${o.id}.${EXT[o.st]}`;
+      if(o.op==='put'){const x=await STORE[o.st].get(o.id);if(x){const blob=x.photo||x.blob;
+        if(blob&&!x.up){const {error}=await sb.storage.from('spacequest').upload(path,blob,{upsert:true,contentType:blob.type||'application/octet-stream'});if(error)throw error;x.up=1;await STORE[o.st].putQuiet(x)}
+        const data={...x};delete data.photo;delete data.blob;delete data.up;
+        const {error}=await sb.from('items').upsert({id:o.id,ship:cfg.code,kind:KIND[o.st],data,file:path,deleted:false,updated_at:new Date().toISOString(),updated_by:SYNCDEV});if(error)throw error}}
+      else{const {error}=await sb.from('items').upsert({id:o.id,ship:cfg.code,kind:KIND[o.st],data:{},file:path,deleted:true,updated_at:new Date().toISOString(),updated_by:SYNCDEV});if(error)throw error;sb.storage.from('spacequest').remove([path]).catch(()=>{})}
+      outbox=outbox.filter(z=>z!==o);saveOut()}}catch(e){setState('err');setTimeout(()=>{if(state==='err')connect()},8000)}
+    flushing=false;
+  }
+  async function got(row,live){
+    const st=Object.keys(KIND).find(k=>KIND[k]===row.kind);if(!st)return;const store=STORE[st];
+    const local=await store.get(row.id);
+    if(row.deleted){if(local){await store.delQuiet(row.id);if(st==='samples')samples=samples.filter(x=>x.id!==row.id);if(st==='log')logs=logs.filter(x=>x.id!==row.id)}refresh(st);return}
+    if(local){Object.assign(local,row.data);await store.putQuiet(local);const arr=st==='samples'?samples:st==='log'?logs:comms,i=arr.findIndex(x=>x.id===row.id);if(i>=0)arr[i]=local;refresh(st);return}
+    const {data:blob,error}=await sb.storage.from('spacequest').download(row.file);if(error)return;
+    const x={...row.data,up:1};if(st==='samples')x.photo=blob;else x.blob=blob;await store.putQuiet(x);
+    if(st==='samples'&&samplesLoaded){samples.unshift(x);samples.sort((a,b)=>b.created-a.created)}
+    if(st==='log'&&logsLoaded){logs.push(x);logs.sort((a,b)=>a.created-b.created)}
+    if(st==='comms'){if(commsLoaded){comms.push(x);comms.sort((a,b)=>a.created-b.created)}
+      if(live&&powered){play('beep',.6,1.4);setTimeout(()=>{stopPlayer();const u=URL.createObjectURL(blob),au=new Audio(u);player=au;au.onended=()=>{URL.revokeObjectURL(u);player=null};au.play().catch(()=>{})},350);toast(`Message from ${x.by||'the other console'}`)}}
+    refresh(st);
+  }
+  function refresh(st){if(st==='samples'&&S.station==='bio')renderBio();if(st==='log'&&S.station==='log')renderLog();if(st==='comms'&&S.station==='comms')renderComms();if(st==='samples'&&S.station==='ency')refreshDetail(true)}
+  async function pullAll(){
+    const {data:ship,error}=await sb.from('ships').select('*').eq('code',cfg.code).maybeSingle();if(error)throw error;
+    if(ship)apply(ship.state);else await push();
+    const {data:rows,error:e2}=await sb.from('items').select('*').eq('ship',cfg.code).order('created_at');if(e2)throw e2;
+    for(const r of rows||[])if(r.updated_by!==SYNCDEV||r.deleted)await got(r,false);
+  }
+  async function connect(){
+    if(!cfg||!window.supabase){setState('off');return}
+    setState('wait');
+    try{
+      if(!sb)sb=window.supabase.createClient(cfg.url,cfg.key,{auth:{persistSession:false,autoRefreshToken:false}});
+      await pullAll();
+      if(chan)await sb.removeChannel(chan);
+      chan=sb.channel('sq-'+cfg.code)
+        .on('postgres_changes',{event:'*',schema:'public',table:'ships',filter:`code=eq.${cfg.code}`},p=>{if(p.new&&p.new.updated_by!==SYNCDEV)apply(p.new.state)})
+        .on('postgres_changes',{event:'*',schema:'public',table:'items',filter:`ship=eq.${cfg.code}`},p=>{if(p.new&&p.new.updated_by!==SYNCDEV)got(p.new,true)})
+        .subscribe(st=>{if(st==='SUBSCRIBED'){setState('on');flush();schedule()}else if(st==='CHANNEL_ERROR'||st==='TIMED_OUT'){setState('err')}});
+    }catch(e){setState('err')}
+  }
+  document.addEventListener('visibilitychange',()=>{if(!document.hidden&&cfg)connect()});
+  addEventListener('online',()=>{if(cfg)connect()});
+  window.onLocalItem=(st,op,id)=>queue(st,op,id);
+  return{
+    changed:()=>{if(!applying)schedule()},
+    linked:()=>!!cfg&&state==='on',
+    cfg:()=>cfg,
+    state:()=>state,
+    async link(url,key,code){cfg={url:url.trim().replace(/\/$/,''),key:key.trim(),code:code.trim().toLowerCase()};try{localStorage.setItem('sq.sync',JSON.stringify(cfg))}catch(e){}sb=null;
+      for(const [st,store] of Object.entries(STORE)){for(const x of await store.all())if(!outbox.some(o=>o.id===x.id))outbox.push({st,op:'put',id:x.id})}saveOut();connect()},
+    unlink(){cfg=null;try{localStorage.removeItem('sq.sync')}catch(e){}if(chan&&sb)sb.removeChannel(chan);sb=null;chan=null;setState('off')},
+    start:connect
+  };
+})();
+
 /* ---------- status station ---------- */
 function gauge(val,color,label,unit,id){
   const r=52,c=2*Math.PI*r*.75,on=c*val/100;
@@ -1053,10 +1195,18 @@ function renderStatus(){
     <ul class="crewlist" id="crewList"></ul>
     <button class="btn" id="addCrew">Add crew member</button>
   </div>
+  <div class="pane"><h2>Link the consoles</h2>
+    <p class="note" style="margin:0 0 12px">Both iPads use the same project details and the same ship code. Then the trip, fuel, samples, notes, log and comms are shared.</p>
+    <div style="margin-bottom:12px"><span class="chip" id="syncDot" data-st="${SYNC.state()}">${SYNC.state()==='on'?'Linked':SYNC.state()==='off'?'Not linked':SYNC.state()==='err'?'Connection problem':'Connecting...'}</span></div>
+    <label class="field"><span>Project URL</span><input class="txt" id="sbUrl" placeholder="https://xxxx.supabase.co" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(SYNC.cfg()?.url||'')}"></label>
+    <label class="field"><span>Publishable key</span><input class="txt" id="sbKey" placeholder="sb_publishable_..." autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(SYNC.cfg()?.key||'')}"></label>
+    <label class="field"><span>Ship code (the same on both iPads)</span><input class="txt" id="sbCode" placeholder="rocinante" autocomplete="off" autocapitalize="off" spellcheck="false" value="${esc(SYNC.cfg()?.code||'')}"></label>
+    <div class="srow"><button class="btn" id="sbLink" style="border-color:var(--comms);background:rgba(79,224,192,.14)">${SYNC.cfg()?'Reconnect':'Link this console'}</button>${SYNC.cfg()?'<button class="btn" id="sbUnlink" style="border-color:var(--line);background:transparent">Unlink</button>':''}</div>
+  </div>
   <div class="pane"><h2>Start over</h2>
-    <p class="note" style="margin:0 0 12px">Restart the journey: back to Port Haven with a full tank and every planet uncharted. Ship name, crew, samples and notes stay.</p>
+    <p class="note" style="margin:0 0 12px">Restart the journey: back to Port Haven with a full tank, every planet uncharted and every story open again. Ship name, crew, samples and notes stay. Linked consoles restart too.</p>
     <button class="btn" data-reset="journey">Restart the journey</button>
-    <p class="note" style="margin:18px 0 12px">Erase everything on this iPad, including samples, notes and custom categories.</p>
+    <p class="note" style="margin:18px 0 12px">Erase everything on this iPad, including samples, notes and custom categories. This also unlinks this console.</p>
     <button class="btn" data-reset="all" style="border-color:#ff6b6b;background:transparent;color:#ffb3b3">Erase everything</button>
   </div></div>`;
   renderGauges();renderCrew();$('statusHarv').innerHTML=harvesterHTML();
@@ -1078,6 +1228,7 @@ function show(id){
   if(id==='bio')renderBio();
   if(id==='log')renderLog();else stopPlayer();
   if(id==='trans')renderTrans();
+  if(id==='comms')renderComms();
 }
 function renderAll(){renderHeader();renderSide();renderMap();if(S.station==='status')renderStatus()}
 
@@ -1183,7 +1334,7 @@ $('screen').addEventListener('click',e=>{
   const sv=e.target.closest('[data-savenote]');if(sv){const v=($('noteText')?.value||'').trim();if(!v){play('deny',.6);return}
     const id=sv.dataset.savenote;(S.notes[id]=S.notes[id]||[]).push({id:'n'+Date.now().toString(36),text:v,by:noteWho,t:Date.now()});save();noteOpen=false;play('confirm',.7);refreshDetail(true);return}
   const dn=e.target.closest('[data-delnote]');if(dn){const nid=dn.dataset.delnote;if(delArm!==nid){delArm=nid;play('deny',.6);refreshDetail(true);return}
-    const list=S.notes[S.encySel]||[];S.notes[S.encySel]=list.filter(n=>n.id!==nid);delArm=null;save();play('toggle');refreshDetail(true);return}
+    const list=S.notes[S.encySel]||[];S.notes[S.encySel]=list.filter(n=>n.id!==nid);(S.notesDel=S.notesDel||[]).push(nid);delArm=null;save();play('toggle');refreshDetail(true);return}
   const sm=e.target.closest('[data-sample]');if(sm){const x=samples.find(y=>y.id===sm.dataset.sample);if(x)openSample(x,false);return}
   const bf=e.target.closest('[data-filter]');if(bf){S.bioFilter=bf.dataset.filter;save();play('tap');renderBio();return}
   const bn=e.target.closest('#bioCats [data-newcat]');if(bn){newCatForm($('newCatWrap'),'bar');return}
@@ -1199,9 +1350,11 @@ $('screen').addEventListener('click',e=>{
     if(!rs.classList.contains('sure')){rs.classList.add('sure');rs.dataset.label=rs.textContent;rs.textContent='Tap again to confirm';rs.style.background='#ff6b6b';rs.style.color='#1a0f12';play('deny',.6);
       setTimeout(()=>{if(rs.isConnected&&rs.classList.contains('sure')){rs.classList.remove('sure');rs.textContent=rs.dataset.label;rs.style.background='';rs.style.color=''}},4000);return}
     closeCockpit();stopHarvest();harvSound(false);
-    if(rs.dataset.reset==='journey'){Object.assign(S,{at:'haven',visited:['haven'],trip:null,harvest:null,sel:null,encySel:'haven',fuel:100});save();play('confirm');warp=0;renderAll();toast('Journey restarted at Port Haven')}
-    else{try{localStorage.removeItem('sq.v1');indexedDB.deleteDatabase('spacequest')}catch(err){}location.reload()}
+    if(rs.dataset.reset==='journey'){Object.assign(S,{at:'haven',visited:['haven'],visits:{},resolved:{},probes:{},trip:null,harvest:null,sel:null,encySel:'haven',fuel:100,epoch:(S.epoch||0)+1});save();play('confirm');warp=0;renderAll();toast('Journey restarted at Port Haven')}
+    else{SYNC.unlink();try{localStorage.removeItem('sq.v1');localStorage.removeItem('sq.outbox');indexedDB.deleteDatabase('spacequest')}catch(err){}location.reload()}
     return}
+  if(e.target.id==='sbLink'){const u=$('sbUrl').value,k=$('sbKey').value,c=$('sbCode').value;if(!/^https:\/\/.+\..+/.test(u.trim())||k.trim().length<20||!c.trim()){play('deny',.6);toast('Fill in all three fields first');return}play('confirm',.6);SYNC.link(u,k,c).then(()=>renderStatus());return}
+  if(e.target.id==='sbUnlink'){SYNC.unlink();play('toggle');renderStatus();return}
   if(e.target.id==='addCrew'){S.crew.push('');save();play('tap');renderCrew();renderHeader();const ins=$('crewList').querySelectorAll('input');ins[ins.length-1].focus();return}
   const rm=e.target.closest('[data-rm]');if(rm&&S.crew.length>1){S.crew.splice(+rm.dataset.rm,1);save();play('toggle');renderCrew();renderHeader()}
 });
@@ -1231,6 +1384,7 @@ let lastTick=0;
 $('screen').addEventListener('input',e=>{
   const t=e.target;
   if(t.type==='range'){S[t.id]=+t.value;t.style.setProperty('--p',t.value+'%');renderGauges();const n=performance.now();if(n-lastTick>70){play('tick',.7,.8+t.value/200);lastTick=n}save();return}
+  if(['sbUrl','sbKey','sbCode'].includes(t.id))return;
   if(t.id==='shipInput'){S.ship=t.value;save();renderHeader();return}
   if(t.dataset.i){S.crew[+t.dataset.i]=t.value;save();renderHeader();const d=t.previousElementSibling;d.textContent=(t.value||'?').slice(0,2)}
 });
@@ -1265,6 +1419,7 @@ $('power').addEventListener('click',powerOn);
 if(S.trip&&S.trip.arr<=Date.now()){const id=S.trip.to;S.fuel=Math.max(0,S.trip.fuel0-S.trip.cost);S.at=id;if(!S.visited.includes(id))S.visited.push(id);S.trip=null;save()}
 renderHeader();show(S.station||'nav');
 if(powered)openConsole();
+SYNC.start();
 setInterval(()=>{$('stardate').textContent=stardate()},60000);
 if('serviceWorker' in navigator&&location.hostname.endsWith('github.io')){try{navigator.serviceWorker.register('sw.js').catch(()=>{})}catch(e){}}
 }
