@@ -262,6 +262,32 @@ nav button[aria-current=true]{color:var(--ink);border-color:var(--c);background:
 @keyframes flick{50%{opacity:.4}}
 @media(max-width:860px){.tgrid{grid-template-columns:minmax(0,1fr)}.tlist{grid-auto-flow:column;grid-auto-columns:220px;overflow-x:auto}.recpanel{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}}
 </style>
+<style>
+#obs{position:fixed;inset:0;z-index:6;display:none;background:#03040f;font-family:var(--disp)}
+#obs.on{display:block}
+#obsView{position:absolute;inset:0}
+#obsView canvas{width:100%;height:100%;display:block}
+#obsClose{position:absolute;top:calc(env(safe-area-inset-top) + 20px);left:calc(env(safe-area-inset-left) + 20px);min-height:52px;padding:0 18px;border-radius:14px;border:2px solid var(--line);background:rgba(8,12,40,.8);font:700 17px var(--disp)}
+#obsTitle{position:absolute;top:calc(env(safe-area-inset-top) + 20px);left:50%;transform:translateX(-50%);text-align:center;pointer-events:none}
+#obsTitle b{display:block;font:700 30px var(--disp);text-shadow:0 0 14px rgba(150,200,255,.6)}
+#obsTitle span{color:var(--dim);font:600 15px var(--disp)}
+#obsTele{position:absolute;right:calc(env(safe-area-inset-right) + 20px);top:calc(env(safe-area-inset-top) + 90px);width:min(320px,40vw);background:rgba(8,12,40,.75);border:1px solid rgba(92,200,255,.45);border-radius:16px;padding:14px 16px;color:#cfe9ff;font:600 15px var(--disp);pointer-events:none}
+#obsTele h3{font:700 16px var(--disp);color:var(--nav);margin-bottom:8px}
+#obsTele ol{margin:0;padding-left:20px;display:grid;gap:4px}
+#obsTele.flash{border-color:#fff;box-shadow:0 0 30px rgba(190,230,255,.8)}
+#obsGo{position:absolute;left:50%;bottom:calc(env(safe-area-inset-bottom) + 26px);transform:translateX(-50%);min-height:68px;padding:0 34px;border-radius:18px;border:3px solid var(--nav);background:rgba(8,12,40,.85);font:700 22px var(--disp)}
+#obsGo:disabled{opacity:.5}
+#obsStatic{position:absolute;inset:0;pointer-events:none;opacity:0;background:repeating-linear-gradient(0deg,rgba(255,255,255,.18) 0 2px,rgba(0,0,0,.4) 2px 4px);animation:snow .08s steps(3) infinite}
+#obsStatic.on{opacity:1}
+@keyframes snow{50%{background-position:0 3px}}
+</style>
+<section id="obs" aria-label="Observatory">
+  <div id="obsView"></div><div id="obsStatic"></div>
+  <button id="obsClose">Back to the bridge</button>
+  <div id="obsTitle"><b id="obsName"></b><span id="obsKind"></span></div>
+  <div id="obsTele"><h3>Probe telemetry</h3><ol id="obsLines"></ol></div>
+  <button id="obsGo">Launch probe</button>
+</section>
 <div id="flash" aria-hidden="true"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -388,6 +414,7 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 <script src="lib/three.min.js"></script>
 <script src="js/planet3d.js"></script>
 <script src="js/cockpit.js"></script>
+<script src="js/observatory.js"></script>
 <script>
 {
 const STATIONS=[
@@ -421,7 +448,7 @@ function scanHTML(id){
 }
 
 /* ---------- state ---------- */
-const DEF={ship:'Rocinante',crew:['A','M','D'],shields:80,oxygen:95,fuel:100,station:'nav',sound:true,at:'haven',visited:['haven'],trip:null,harvest:null,sel:null,pilot:'auto',categories:['Plant','Animal','Artifact','Unknown'],bioFilter:'All',notes:{},visits:{},resolved:{},decoded:{},logAs:null,transSel:null};
+const DEF={ship:'Rocinante',crew:['A','M','D'],shields:80,oxygen:95,fuel:100,station:'nav',sound:true,at:'haven',visited:['haven'],trip:null,harvest:null,sel:null,pilot:'auto',categories:['Plant','Animal','Artifact','Unknown'],bioFilter:'All',notes:{},visits:{},resolved:{},decoded:{},probes:{},logAs:null,transSel:null};
 let S=Object.assign({},DEF);
 try{const raw=localStorage.getItem('sq.v1');if(raw)Object.assign(S,JSON.parse(raw))}catch(e){}
 const H=window.claude?.hot;
@@ -429,7 +456,7 @@ if(H?.data&&H.data.ship)Object.assign(S,H.data);
 if(!BODY[S.at])S.at='haven';
 if(!Array.isArray(S.visited))S.visited=['haven'];
 if(!S.notes||typeof S.notes!=='object')S.notes={};
-for(const k of ['visits','resolved','decoded'])if(!S[k]||typeof S[k]!=='object')S[k]={};
+for(const k of ['visits','resolved','decoded','probes'])if(!S[k]||typeof S[k]!=='object')S[k]={};
 let powered=!!H?.data?.powered;
 function save(){try{localStorage.setItem('sq.v1',JSON.stringify(S))}catch(e){}}
 H?.snapshot?.(()=>Object.assign({},S,{powered}));
@@ -661,7 +688,7 @@ function renderSide(){
   }else{
     card=`<div class="pane"><h2>Plot a course</h2><p class="hint">Tap a planet on the map. The three nearest uncharted worlds show up, plus a faint long-range signal when one is in reach.</p></div>`;
   }
-  el.innerHTML=`${card}<div class="pane"><div class="kind">Docked at \u00b7 ${esc(WD[here.id]?.type||'')}</div><h2 style="font-size:22px;margin-bottom:12px">${esc(here.name)}</h2>${harvesterHTML()}<button class="btn golink harv" data-goency="${here.id}">Open encyclopedia entry</button></div>`;
+  el.innerHTML=`${card}<div class="pane"><div class="kind">Docked at \u00b7 ${esc(WD[here.id]?.type||'')}</div><h2 style="font-size:22px;margin-bottom:12px">${esc(here.name)}</h2>${harvesterHTML()}${isPhen(here)?`<button class="btn golink harv" data-obs="${here.id}" style="border-color:var(--nav);background:rgba(92,200,255,.16)">Open the observatory</button>`:''}<button class="btn golink harv" data-goency="${here.id}">Open encyclopedia entry</button></div>`;
 }
 
 /* ---------- encyclopedia ---------- */
@@ -695,6 +722,9 @@ function detailHTML(id){
   if(e.about)h+=`<p class="about">${esc(e.about)}</p>`;
   if(e.story)h+=storyHTML(id,e);
   if(e.feature)h+=`<div class="story"><h3>Remarkable</h3><p>${esc(e.feature)}</p></div>`;
+  if(isPhen(b)){const P=PROBE[b.kind],n=S.probes[id]||0;
+    h+=`<button class="btn golink" data-obs="${id}" style="border-color:var(--nav);background:rgba(92,200,255,.16)">Open the observatory</button>`;
+    h+=n?`<div class="sect" style="color:var(--nav)">Probe findings</div>${cards(P.finds.map((f,i)=>[`Finding ${i+1}`,f]),'var(--nav)')}`:`<p class="empty">Send a probe from the observatory to learn more.</p>`}
   if(e.civ)h+=`<div class="sect" style="color:var(--trans)">Civilization</div><div class="cards"><div class="card" style="--c:var(--trans)"><b>${esc(e.civ.name)}</b><p>${esc(e.civ.desc)}</p><p><b style="display:inline;font-size:16px">Homes:</b> ${esc(e.civ.homes)}</p></div></div>`;
   if(e.flora?.length)h+=`<div class="sect" style="color:var(--bio)">Plants</div>${cards(e.flora,'var(--bio)')}`;
   if(e.fauna?.length)h+=`<div class="sect" style="color:var(--status)">Animals</div>${cards(e.fauna,'var(--status)')}`;
@@ -957,6 +987,49 @@ $('screen').addEventListener('click',e=>{
   const dc=e.target.closest('[data-decode]');if(dc){const i=+dc.dataset.decode,card=dc.closest('.phrase');card.classList.add('decoding');dc.disabled=true;warble(1.4);
     const m=card.querySelector('.mean');let n=0;const scr=setInterval(()=>{m.textContent=Array.from({length:10},()=>'\u2591\u2592\u2593#%&@'[Math.floor(Math.random()*7)]).join('');if(++n>12){clearInterval(scr);const id=S.transSel;(S.decoded[id]=S.decoded[id]||[]).push(i);save();play('confirm',.6);renderTrans()}},115);return}
 });
+
+/* ---------- observatory ---------- */
+const PROBE={
+  pulsar:{dur:12,lines:['Probe launched','Speed 40,000 km per second','Radiation rising','Locking onto the pulse','Pulse locked: 38 beats per second'],
+    finds:['The beam carries radio waves strong enough to hear across the whole sector.','The pulsar is only about 20 km wide, the size of a city.','A teaspoon of it would weigh as much as a mountain.']},
+  blackhole:{dur:11,lines:['Probe launched','Entering the glowing disc','Gravity rising fast','Time is slowing down','Signal stretching','Signal lost'],
+    finds:['Close to the black hole, time slows down.','The glowing disc is gas spinning at almost the speed of light.','Nothing that falls in ever comes back out, not even light.']},
+  nebula:{dur:12,lines:['Probe launched','Entering the gas cloud','Dust getting thicker','Hydrogen everywhere','Something is lighting up ahead','A new star has ignited'],
+    finds:['A new star switched on while the probe was watching.','The cloud is mostly hydrogen, the same fuel the ship uses.','Thousands of stars are forming inside it.']},
+  binary:{dur:13,lines:['Probe launched','Slingshot around the yellow star','Crossing the stream of fire','Slingshot around the blue star','Figure-eight complete'],
+    finds:['The blue star is much hotter than the yellow one.','The stream of fire flows from the yellow star to the blue one.','A planet here would have two sunsets every day.']},
+  comet:{dur:11,lines:['Probe launched','Matching the comet\u2019s speed','Touchdown on the ice','Drilling: 1 metre','Drilling: 4 metres','Ice core collected'],
+    finds:['The ice is older than the planets around it.','The tail always points away from the nearest star.','The comet takes 76 years to go around once.']}
+};
+let obsId=null,pulseLock=false;
+function noise(d=2.4){if(!ctx||!master)return;const b=ctx.createBuffer(1,ctx.sampleRate*d,ctx.sampleRate),c=b.getChannelData(0);for(let i=0;i<c.length;i++)c[i]=(Math.random()*2-1)*(1-i/c.length);const s=ctx.createBufferSource(),g=ctx.createGain();g.gain.value=.12;s.buffer=b;s.connect(g).connect(master);s.start()}
+function openObs(id){
+  if(!window.Observatory)return;obsId=id;const b=BODY[id];
+  $('obs').classList.add('on');$('obsName').textContent=b.name;$('obsKind').textContent=WD[id]?.type||'';
+  const here=!S.trip&&S.at===id;$('obsGo').disabled=!here;$('obsGo').textContent=here?'Launch probe':'Probes launch only while the ship is here';
+  $('obsLines').innerHTML=(S.probes[id]?`<li>${S.probes[id]} probe${S.probes[id]>1?'s':''} sent so far</li>`:'<li>Ready</li>');
+  Observatory.open($('obsView'),b.kind,()=>{if(pulseLock){play('beep',.35,1.6);const t=$('obsTele');t.classList.add('flash');setTimeout(()=>t.classList.remove('flash'),90)}});
+  play('arrive',.4,1.2);
+}
+function closeObs(){$('obs').classList.remove('on');window.Observatory?.close();pulseLock=false;$('obsStatic').classList.remove('on');obsId=null;if(S.station==='ency')refreshDetail(true)}
+function launchProbe(){
+  const id=obsId,k=BODY[id].kind,P=PROBE[k];if(!P||Observatory.flying())return;
+  pulseLock=false;$('obsGo').disabled=true;$('obsLines').innerHTML='';play('charge',.6,1.3);
+  let shown=0;const add=i=>{$('obsLines').insertAdjacentHTML('beforeend',`<li>${esc(P.lines[i])}</li>`);play('tick',.6,1.2)};
+  Observatory.launch(P.dur,p=>{const want=Math.min(P.lines.length-1,Math.floor(p*(P.lines.length-1))+1);while(shown<want){add(shown);shown++;
+      if(k==='binary'&&(shown===2||shown===4))play('flash',.35,1.4);if(k==='comet'&&shown===4)play('compute',.4)}},
+    ()=>{while(shown<P.lines.length){add(shown);shown++}
+      if(k==='pulsar'){pulseLock=true;setTimeout(()=>pulseLock=false,7000)}
+      if(k==='blackhole'){$('obsStatic').classList.add('on');noise(2.6);setTimeout(()=>$('obsStatic').classList.remove('on'),2600)}
+      if(k==='nebula')play('arrive',.8,.8);
+      if(k==='comet')play('confirm',.7);
+      S.probes[id]=(S.probes[id]||0)+1;save();
+      setTimeout(()=>{if(obsId===id){$('obsGo').disabled=false;$('obsGo').textContent='Launch another probe'}},k==='blackhole'?2800:1500)});
+}
+$('obsClose').addEventListener('click',()=>{play('tab',.7);closeObs()});
+$('obsGo').addEventListener('click',launchProbe);
+addEventListener('resize',()=>{if(obsId)window.Observatory?.resize()});
+$('screen').addEventListener('click',e=>{const ob=e.target.closest('[data-obs]');if(ob){openObs(ob.dataset.obs)}});
 
 /* ---------- status station ---------- */
 function gauge(val,color,label,unit,id){
