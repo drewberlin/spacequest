@@ -219,6 +219,49 @@ nav button[aria-current=true]{color:var(--ink);border-color:var(--c);background:
     </div>
   </div>
 </section>
+<style>
+#st-log.on,#st-trans.on{display:grid;gap:16px;align-content:start;padding:18px}
+.loghead{display:flex;flex-wrap:wrap;gap:12px;align-items:center}
+.loghead h2{font-size:30px;color:var(--log);margin-right:auto}
+.loghead h2 small{font:600 16px var(--disp);color:var(--dim);margin-left:10px}
+.recpanel{display:grid;grid-template-columns:auto minmax(0,1fr);gap:22px;align-items:center;padding:20px;border-radius:18px;background:rgba(35,44,102,.55);border:1px solid var(--line)}
+#recBtn{width:120px;height:120px;border-radius:50%;border:4px solid var(--log);background:radial-gradient(circle,#ff5a6e 0 30%,#3a1838 32% 100%);display:grid;place-items:center;font:700 16px var(--disp);color:#fff;position:relative;box-shadow:0 0 30px rgba(198,155,255,.35)}
+#recBtn.on{background:radial-gradient(circle,#fff 0 18%,#ff3b55 20% 100%);animation:recp 1.2s ease-in-out infinite}
+@keyframes recp{50%{box-shadow:0 0 0 14px rgba(255,59,85,.18),0 0 40px rgba(255,59,85,.6)}}
+#recBtn:disabled{opacity:.5}
+.rectime{font:700 40px var(--disp);font-variant-numeric:tabular-nums}
+.rectime small{font:600 18px var(--disp);color:var(--dim)}
+.recstat{color:var(--dim);margin:4px 0 10px}
+.banner{padding:12px 16px;border-radius:12px;background:rgba(255,204,77,.12);border:1px solid rgba(255,204,77,.4);color:var(--ency);font:600 16px var(--disp);margin-bottom:10px}
+.entries{display:grid;gap:10px}
+.entry{display:grid;grid-template-columns:56px minmax(0,1fr) auto;gap:14px;align-items:center;padding:12px 14px;border-radius:14px;background:rgba(18,23,53,.7);border:1px solid var(--line);border-left:4px solid var(--log)}
+.entry .pl{width:56px;height:56px;border-radius:50%;border:2px solid var(--log);background:rgba(198,155,255,.15);display:grid;place-items:center}
+.entry .pl svg{width:26px;height:26px}
+.entry.playing{border-color:var(--log);box-shadow:0 0 18px rgba(198,155,255,.35)}
+.wave{width:100%;height:34px;display:block;color:var(--log)}
+.emeta{font-size:14px;color:var(--dim);margin-top:2px}
+.emeta b{color:var(--ink);font:600 15px var(--disp)}
+.stag{display:inline-block;margin-left:8px;padding:1px 8px;border-radius:999px;background:rgba(255,204,77,.15);color:var(--ency);font:600 13px var(--disp)}
+.clues{list-style:none;margin:10px 0 0;padding:0;display:grid;gap:6px}
+.clues li{padding:8px 12px;border-radius:10px;background:rgba(18,23,53,.55);font-size:16px}
+.clues li.lock{color:var(--dim);font-style:italic}
+.storybtns{display:flex;gap:10px;flex-wrap:wrap;margin-top:12px}
+.tgrid{display:grid;grid-template-columns:260px minmax(0,1fr);gap:16px}
+.tlist{display:grid;gap:6px;align-content:start}
+.phrases{display:grid;gap:10px}
+.phrase{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:12px;align-items:center;padding:14px 16px;border-radius:14px;background:rgba(18,23,53,.7);border:1px solid var(--line);border-left:4px solid var(--trans)}
+.glyphs{display:flex;flex-wrap:wrap;gap:4px 14px;color:var(--trans);margin-bottom:6px}
+.glyphs .w{display:flex;gap:2px}
+.glyphs svg{width:30px;height:30px;filter:drop-shadow(0 0 6px rgba(255,122,184,.5))}
+.say{font:italic 16px var(--body);color:var(--dim)}
+.mean{font:700 19px var(--disp);margin-top:4px}
+.mean.hid{color:var(--dim);font-weight:600}
+.pbtns{display:flex;gap:8px}
+.pbtns button{min-height:48px;padding:0 14px;border-radius:12px;border:2px solid var(--trans);background:rgba(255,122,184,.12);font:600 16px var(--disp)}
+.decoding .glyphs{animation:flick .12s steps(2) infinite}
+@keyframes flick{50%{opacity:.4}}
+@media(max-width:860px){.tgrid{grid-template-columns:minmax(0,1fr)}.tlist{grid-auto-flow:column;grid-auto-columns:220px;overflow-x:auto}.recpanel{grid-template-columns:minmax(0,1fr);justify-items:center;text-align:center}}
+</style>
 <div id="flash" aria-hidden="true"></div>
 <div id="toast" role="status" aria-live="polite"></div>
 
@@ -341,6 +384,7 @@ input[type=range]::-moz-range-thumb{width:28px;height:28px;border-radius:50%;bac
 <script src="data/worlds.js"></script>
 <script src="data/sounds.js"></script>
 <script src="data/entries.js"></script>
+<script src="data/stories.js"></script>
 <script src="lib/three.min.js"></script>
 <script src="js/planet3d.js"></script>
 <script src="js/cockpit.js"></script>
@@ -351,9 +395,9 @@ const STATIONS=[
  {id:'ency',name:'Encyclopedia',icon:'<path d="M4 5a2 2 0 0 1 2-2h13v15H6a2 2 0 0 0-2 2z"/><path d="M4 20a2 2 0 0 0 2 1h13v-3"/><path d="M9 8h6M9 11h4"/>'},
  {id:'bio',name:'Bio lab',icon:'<path d="M9 3h6M10 3v6L5 18a2 2 0 0 0 2 3h10a2 2 0 0 0 2-3l-5-9V3"/><path d="M8 15c2-2 4 1 8-1"/>'},
  {id:'status',name:'Ship status',icon:'<path d="M4 16a8 8 0 1 1 16 0"/><path d="m12 16 4-5"/><circle cx="12" cy="16" r="1.5"/><path d="M4 20h16"/>'},
- {id:'log',name:"Ship's log",line:'Voice recorder for ship\u2019s log entries comes online in stage 6.',icon:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'},
+ {id:'log',name:"Ship's log",icon:'<rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/>'},
  {id:'comms',name:'Comms',line:'Ship-to-ship voice messages come online in stage 7.',icon:'<path d="M12 12v9"/><circle cx="12" cy="10" r="2"/><path d="M7.8 5.8a6 6 0 0 0 0 8.4M16.2 5.8a6 6 0 0 1 0 8.4M5 3a10 10 0 0 0 0 14M19 3a10 10 0 0 1 0 14"/>'},
- {id:'trans',name:'Translator',line:'Alien phrase books unlock on worlds with civilizations, from stage 7.',icon:'<path d="M4 5h11v9H9l-4 3v-3H4z"/><path d="M14 9h6v8h-1v3l-3-3h-4v-3"/><path d="M7 8l2 3 2-3M8 11h2"/>'}
+ {id:'trans',name:'Translator',icon:'<path d="M4 5h11v9H9l-4 3v-3H4z"/><path d="M14 9h6v8h-1v3l-3-3h-4v-3"/><path d="M7 8l2 3 2-3M8 11h2"/>'}
 ];
 const U=window.SQ_UNIVERSE||[];
 const BODY=Object.fromEntries(U.map(b=>[b.id,b]));
@@ -377,7 +421,7 @@ function scanHTML(id){
 }
 
 /* ---------- state ---------- */
-const DEF={ship:'Rocinante',crew:['A','M','D'],shields:80,oxygen:95,fuel:100,station:'nav',sound:true,at:'haven',visited:['haven'],trip:null,harvest:null,sel:null,pilot:'auto',categories:['Plant','Animal','Artifact','Unknown'],bioFilter:'All',notes:{}};
+const DEF={ship:'Rocinante',crew:['A','M','D'],shields:80,oxygen:95,fuel:100,station:'nav',sound:true,at:'haven',visited:['haven'],trip:null,harvest:null,sel:null,pilot:'auto',categories:['Plant','Animal','Artifact','Unknown'],bioFilter:'All',notes:{},visits:{},resolved:{},decoded:{},logAs:null,transSel:null};
 let S=Object.assign({},DEF);
 try{const raw=localStorage.getItem('sq.v1');if(raw)Object.assign(S,JSON.parse(raw))}catch(e){}
 const H=window.claude?.hot;
@@ -385,6 +429,7 @@ if(H?.data&&H.data.ship)Object.assign(S,H.data);
 if(!BODY[S.at])S.at='haven';
 if(!Array.isArray(S.visited))S.visited=['haven'];
 if(!S.notes||typeof S.notes!=='object')S.notes={};
+for(const k of ['visits','resolved','decoded'])if(!S[k]||typeof S[k]!=='object')S[k]={};
 let powered=!!H?.data?.powered;
 function save(){try{localStorage.setItem('sq.v1',JSON.stringify(S))}catch(e){}}
 H?.snapshot?.(()=>Object.assign({},S,{powered}));
@@ -648,7 +693,7 @@ function detailHTML(id){
     return h+notesHTML(id);
   }
   if(e.about)h+=`<p class="about">${esc(e.about)}</p>`;
-  if(e.story)h+=`<div class="story"><h3>${esc(e.story.title)}</h3><p>${esc(e.story.text)}</p></div>`;
+  if(e.story)h+=storyHTML(id,e);
   if(e.feature)h+=`<div class="story"><h3>Remarkable</h3><p>${esc(e.feature)}</p></div>`;
   if(e.civ)h+=`<div class="sect" style="color:var(--trans)">Civilization</div><div class="cards"><div class="card" style="--c:var(--trans)"><b>${esc(e.civ.name)}</b><p>${esc(e.civ.desc)}</p><p><b style="display:inline;font-size:16px">Homes:</b> ${esc(e.civ.homes)}</p></div></div>`;
   if(e.flora?.length)h+=`<div class="sect" style="color:var(--bio)">Plants</div>${cards(e.flora,'var(--bio)')}`;
@@ -664,6 +709,7 @@ function mountViz(){
 }
 function renderEncy(){
   const el=$('st-ency');
+  if(!samplesLoaded){loadSamples().then(renderEncy);return}
   if(!S.encySel||!BODY[S.encySel])S.encySel=S.at;
   const charted=[...S.visited].reverse().map(id=>BODY[id]).filter(Boolean);
   const {near,signal}=visibleSet();
@@ -677,16 +723,18 @@ function renderEncy(){
 addEventListener('resize',()=>{if(S.station==='ency')window.Planet3D?.resize()});
 
 /* ---------- bio lab ---------- */
-const DB=(()=>{let db=null,mem=null;
-  const open=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('spacequest',1);r.onupgradeneeded=()=>r.result.createObjectStore('samples',{keyPath:'id'});r.onsuccess=()=>ok(db=r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
-  async function tx(mode,fn){if(!db)await open();return new Promise((ok,no)=>{const t=db.transaction('samples',mode),req=fn(t.objectStore('samples'));t.oncomplete=()=>ok(req&&req.result);t.onerror=()=>no(t.error)})}
-  async function safe(fn,fb){if(mem)return fb();try{return await fn()}catch(e){mem=mem||new Map();return fb()}}
-  return{
-    all:()=>safe(()=>tx('readonly',s=>s.getAll()),()=>[...mem.values()]),
-    put:o=>safe(()=>tx('readwrite',s=>s.put(o)),()=>mem.set(o.id,o)),
-    del:id=>safe(()=>tx('readwrite',s=>s.delete(id)),()=>mem.delete(id)),
-    get memOnly(){return !!mem}
-  };
+const DB=(()=>{let db=null,mem=null;const STORES=['samples','log'];
+  const open=()=>new Promise((ok,no)=>{try{const r=indexedDB.open('spacequest',2);r.onupgradeneeded=()=>{for(const n of STORES)if(!r.result.objectStoreNames.contains(n))r.result.createObjectStore(n,{keyPath:'id'})};r.onsuccess=()=>ok(db=r.result);r.onerror=()=>no(r.error)}catch(e){no(e)}});
+  async function tx(st,mode,fn){if(!db)await open();return new Promise((ok,no)=>{const t=db.transaction(st,mode),req=fn(t.objectStore(st));t.oncomplete=()=>ok(req&&req.result);t.onerror=()=>no(t.error)})}
+  const m=st=>{mem=mem||{};return mem[st]=mem[st]||new Map()};
+  async function safe(fn,fb){if(mem)return fb();try{return await fn()}catch(e){mem=mem||{};return fb()}}
+  const api=st=>({
+    all:()=>safe(()=>tx(st,'readonly',s=>s.getAll()),()=>[...m(st).values()]),
+    put:o=>safe(()=>tx(st,'readwrite',s=>s.put(o)),()=>m(st).set(o.id,o)),
+    del:id=>safe(()=>tx(st,'readwrite',s=>s.delete(id)),()=>m(st).delete(id))
+  });
+  const sm=api('samples');
+  return Object.assign(sm,{store:api,get memOnly(){return !!mem}});
 })();
 let samples=[],samplesLoaded=false,cur=null,curURL=null;
 const CATC={Plant:'#9be15d',Animal:'#ff8a5c',Artifact:'#ffcc4d',Unknown:'#a3abdb'},EXTRA=['#c69bff','#ff7ab8','#4fe0c0','#5cc8ff'];
@@ -757,6 +805,159 @@ $('sheet').addEventListener('click',e=>{
 $('sheet').addEventListener('input',e=>{if(!cur)return;if(e.target.id==='sName')cur.name=e.target.value;if(e.target.id==='sNotes')cur.notes=e.target.value;saveCur()});
 $('sheet').addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id==='newCatIn'){e.preventDefault();addCat('sheet')}else if(e.key==='Enter'&&e.target.id==='sName')e.target.blur()});
 
+/* ---------- ship's log ---------- */
+const LOG=DB.store('log');let logs=[],logsLoaded=false,rec=null,logStory=null,player=null,playQueue=[];
+const MAXREC=180000;
+async function loadLogs(){logs=(await LOG.all()).sort((a,b)=>a.created-b.created);logsLoaded=true}
+function peaksSVG(pk){const n=pk.length;return `<svg class="wave" viewBox="0 0 ${n} 20" preserveAspectRatio="none" aria-hidden="true">${pk.map((v,i)=>`<rect x="${i+.15}" y="${10-v*9.5}" width=".7" height="${Math.max(.4,v*19)}" fill="currentColor"/>`).join('')}</svg>`}
+const playIcon='<path d="M8 5v14l11-7z" fill="currentColor"/>',stopIcon='<rect x="7" y="7" width="10" height="10" fill="currentColor"/>';
+function renderLog(){
+  const el=$('st-log');
+  if(!logsLoaded){loadLogs().then(renderLog);return}
+  if(!S.logAs||!S.crew.includes(S.logAs))S.logAs=S.crew.filter(Boolean)[0]||null;
+  const recOn=!!rec&&rec.state==='rec',busyP=!!rec&&rec.state==='proc';
+  el.innerHTML=`<div class="loghead"><h2>Ship's log<small>${logs.length} entr${logs.length===1?'y':'ies'}</small></h2>${logs.length?`<button class="btn" data-playall style="border-color:var(--log);background:rgba(198,155,255,.14)">Play the whole log</button>`:''}</div>
+  <div class="recpanel"><button id="recBtn" class="${recOn?'on':''}" ${busyP?'disabled':''} aria-label="${recOn?'Stop recording':'Start recording'}">${recOn?'Stop':'Record'}</button>
+    <div>${logStory?`<div class="banner">Log entry for ${esc(BODY[logStory].name)}: tell the log what the crew did.</div>`:''}
+    <div class="rectime" id="recTime">${recOn?mmss(Date.now()-rec.t0).replace(/^/,''):'0:00'} <small>/ 3:00</small></div>
+    <div class="recstat" id="recStat">${busyP?'Trimming the silences...':recOn?'Recording. Tap Stop when you are done.':'One person records at a time. Entries can be up to 3 minutes long.'}</div>
+    <div class="cats"><span class="kind" style="margin-right:4px">Speaking:</span>${S.crew.filter(Boolean).map(c=>`<button class="cat" data-logas="${esc(c)}" aria-pressed="${S.logAs===c}" style="--cc:var(--log)" ${recOn||busyP?'disabled':''}>${esc(c)}</button>`).join('')}</div></div></div>
+  <div class="entries">${logs.length?logs.map(x=>`<div class="entry" data-entry="${x.id}"><button class="pl" data-playlog="${x.id}" aria-label="Play entry">${svg(playIcon)}</button><div>${peaksSVG(x.peaks||[])}<div class="emeta"><b>${esc(x.by||'Crew')}</b> \u00b7 ${esc(x.placeName)} \u00b7 ${esc(x.stardate)} \u00b7 ${mmss(x.dur*1000)}${x.story?`<span class="stag">${esc(BODY[x.story]?.name||'')} story</span>`:''}</div></div>${x.by===S.logAs?`<button class="ndel" data-dellog="${x.id}">Delete</button>`:'<span></span>'}</div>`).join(''):'<p class="empty">No entries yet. Pick who is speaking, tap Record, and tell the log what happened today.</p>'}</div>
+  ${DB.memOnly?'<p class="note">Log entries can\u2019t be stored in this preview. The installed app keeps them.</p>':''}`;
+}
+/* silence trimming: pauses over 1 s shrink to 0.5 s, start and end are cut to 0.15 s */
+function trimSilence(ch,sr){
+  const fr=Math.round(sr*.02),nf=Math.floor(ch.length/fr),rms=new Float32Array(nf);
+  for(let i=0;i<nf;i++){let s2=0;for(let j=i*fr;j<(i+1)*fr;j++)s2+=ch[j]*ch[j];rms[i]=Math.sqrt(s2/fr)}
+  const sorted=[...rms].sort((a,b)=>a-b),floor=sorted[Math.floor(nf*.15)]||0,thr=Math.max(.012,floor*2.5);
+  const voiced=new Uint8Array(nf);for(let i=0;i<nf;i++)if(rms[i]>thr)for(let k=Math.max(0,i-8);k<=Math.min(nf-1,i+8);k++)voiced[k]=1;
+  if(!voiced.some(v=>v))return null;
+  const keep=[];let i=0;
+  while(i<nf){let j=i;while(j<nf&&voiced[j]===voiced[i])j++;
+    if(voiced[i])keep.push([i,j]);
+    else{const run=j-i,first=i===0,last=j===nf;
+      if(first)keep.push([Math.max(i,j-8),j]);else if(last)keep.push([i,Math.min(j,i+8)]);
+      else if(run>50){keep.push([i,i+12]);keep.push([j-12,j])}else keep.push([i,j])}
+    i=j}
+  let len=0;for(const [a,b] of keep)len+=(b-a)*fr;
+  const out=new Float32Array(len);let o=0;const fade=Math.round(sr*.008);
+  for(const [a,b] of keep){const seg=ch.subarray(a*fr,b*fr);out.set(seg,o);for(let k=0;k<fade&&k<seg.length;k++){out[o+k]*=k/fade;out[o+seg.length-1-k]*=k/fade}o+=seg.length}
+  return out;
+}
+function wavBlob(data,sr){const b=new ArrayBuffer(44+data.length*2),v=new DataView(b),w=(o,t)=>{for(let i=0;i<t.length;i++)v.setUint8(o+i,t.charCodeAt(i))};
+  w(0,'RIFF');v.setUint32(4,36+data.length*2,true);w(8,'WAVE');w(12,'fmt ');v.setUint32(16,16,true);v.setUint16(20,1,true);v.setUint16(22,1,true);v.setUint32(24,sr,true);v.setUint32(28,sr*2,true);v.setUint16(32,2,true);v.setUint16(34,16,true);w(36,'data');v.setUint32(40,data.length*2,true);
+  for(let i=0;i<data.length;i++){const x=Math.max(-1,Math.min(1,data[i]));v.setInt16(44+i*2,x<0?x*32768:x*32767,true)}return new Blob([b],{type:'audio/wav'})}
+async function processRecording(blob){
+  try{
+    const ab=await blob.arrayBuffer(),src=await new Promise((ok,no)=>ctx.decodeAudioData(ab,ok,no));
+    let ch=src.getChannelData(0);if(src.numberOfChannels>1){const c2=src.getChannelData(1),m=new Float32Array(ch.length);for(let i=0;i<ch.length;i++)m[i]=(ch[i]+c2[i])/2;ch=m}
+    const trimmed=trimSilence(ch,src.sampleRate);
+    if(!trimmed){toast('Nothing was heard. Try again a bit closer to the iPad.');return null}
+    const OR=16000,off=new OfflineAudioContext(1,Math.ceil(trimmed.length*OR/src.sampleRate),OR),b=off.createBuffer(1,trimmed.length,src.sampleRate);b.copyToChannel(trimmed,0);
+    const n=off.createBufferSource();n.buffer=b;n.connect(off.destination);n.start();const rendered=await off.startRendering(),data=rendered.getChannelData(0);
+    const pk=[],bins=80,step=Math.max(1,Math.floor(data.length/bins));let mx=.001;
+    for(let i=0;i<bins;i++){let m=0;for(let j=i*step;j<Math.min(data.length,(i+1)*step);j++)m=Math.max(m,Math.abs(data[j]));pk.push(m);mx=Math.max(mx,m)}
+    return {blob:wavBlob(data,OR),dur:data.length/OR,peaks:pk.map(v=>+(v/mx).toFixed(2))};
+  }catch(e){toast('That recording could not be saved. Please try again.');return null}
+}
+async function startRec(){
+  unlockAudio();
+  if(!navigator.mediaDevices?.getUserMedia||!window.MediaRecorder){toast('The microphone is not available here. Use the installed app.');return}
+  let stream;try{stream=await navigator.mediaDevices.getUserMedia({audio:{echoCancellation:true,noiseSuppression:true}})}catch(e){toast('The microphone is blocked. Allow it in the iPad settings for Safari.');return}
+  const mr=new MediaRecorder(stream),chunks=[];mr.ondataavailable=e=>{if(e.data.size)chunks.push(e.data)};
+  rec={state:'rec',t0:Date.now(),mr,stream,chunks,by:S.logAs};
+  mr.onstop=async()=>{stream.getTracks().forEach(t=>t.stop());const r=rec;r.state='proc';renderLog();
+    const res=await processRecording(new Blob(chunks,{type:mr.mimeType||'audio/mp4'}));
+    if(res){const placeId=S.trip?null:S.at,x={id:'l'+Date.now().toString(36),created:Date.now(),by:r.by,place:placeId,placeName:placeId?BODY[placeId].name:'In transit',stardate:stardate().replace('Stardate ',''),...res};
+      if(logStory){x.story=logStory;S.resolved[logStory]={...(S.resolved[logStory]||{t:Date.now()}),logId:x.id};logStory=null;save()}
+      await LOG.put(x);logs.push(x);play('confirm',.7);toast('Log entry saved')}
+    rec=null;renderLog()};
+  mr.start(250);hum(false);play('beep',.5);renderLog();
+  rec.timer=setInterval(()=>{if(!rec||rec.state!=='rec')return;const el=$('recTime');const t=Date.now()-rec.t0;if(el)el.firstChild.textContent=mmss(t)+' ';if(t>=MAXREC)stopRec()},250);
+}
+function stopRec(){if(!rec||rec.state!=='rec')return;clearInterval(rec.timer);try{rec.mr.stop()}catch(e){}play('toggle');if(S.sound)hum(true)}
+function stopPlayer(){if(player){player.pause();player=null}playQueue=[];document.querySelectorAll('.entry.playing').forEach(e=>{e.classList.remove('playing');const b=e.querySelector('.pl');if(b)b.innerHTML=svg(playIcon)})}
+function playEntry(id,then){
+  const x=logs.find(l=>l.id===id);if(!x)return;stopPlayer();
+  const url=URL.createObjectURL(x.blob),a=new Audio(url);player=a;
+  const card=document.querySelector(`[data-entry="${id}"]`);if(card){card.classList.add('playing');card.querySelector('.pl').innerHTML=svg(stopIcon);card.scrollIntoView({block:'nearest'})}
+  a.onended=()=>{URL.revokeObjectURL(url);if(card){card.classList.remove('playing');card.querySelector('.pl').innerHTML=svg(playIcon)}player=null;if(then)then()};
+  a.play().catch(()=>{});
+}
+function playAll(){stopPlayer();const q=logs.map(l=>l.id);const next=()=>{const id=q.shift();if(id)playEntry(id,next)};next()}
+$('screen').addEventListener('click',e=>{
+  if(e.target.closest('#recBtn')){if(rec&&rec.state==='rec')stopRec();else if(!rec){stopPlayer();startRec()}return}
+  const la=e.target.closest('[data-logas]');if(la){S.logAs=la.dataset.logas;save();play('tap');renderLog();return}
+  const pl=e.target.closest('[data-playlog]');if(pl){const c=pl.closest('.entry');if(c.classList.contains('playing'))stopPlayer();else playEntry(pl.dataset.playlog);return}
+  if(e.target.closest('[data-playall]')){playAll();return}
+  const dl=e.target.closest('[data-dellog]');if(dl){if(!dl.classList.contains('sure')){dl.classList.add('sure');dl.textContent='Tap again to delete';play('deny',.6);return}
+    const id=dl.dataset.dellog;stopPlayer();LOG.del(id);logs=logs.filter(l=>l.id!==id);for(const k in S.resolved)if(S.resolved[k].logId===id)delete S.resolved[k].logId;save();play('toggle');renderLog()}
+});
+
+/* ---------- stories ---------- */
+const STO=window.SQ_STORIES||{};
+function clueOpen(id,c){if(c.when==='arrive')return S.visited.includes(id);if(c.when==='sample')return samples.some(x=>x.place===id);if(c.when==='return')return (S.visits[id]||1)>=2;return false}
+function storyHTML(id,e){
+  const st=STO[id],res=S.resolved[id];
+  let h=`<div class="story"><h3>${esc(e.story.title)}</h3><p>${esc(e.story.text)}</p>`;
+  if(st){
+    h+=`<ul class="clues">${st.clues.map(c=>clueOpen(id,c)?`<li>${esc(c.text)}</li>`:`<li class="lock">${c.when==='sample'?'Clue hidden. Take a bio lab photo on this planet to find it.':'Clue hidden. Come back to this planet another time.'}</li>`).join('')}</ul>`;
+    if(res)h+=`<p style="margin-top:12px"><b style="color:var(--bio)">Resolved by the crew on ${fmtDate(res.t)}.</b> ${esc(st.after)}</p><div class="storybtns">${res.logId?`<button class="btn" data-playstory="${res.logId}" style="border-color:var(--log);background:rgba(198,155,255,.14)">Play the crew's log entry</button>`:`<button class="btn" data-logstory="${id}" style="border-color:var(--log);background:rgba(198,155,255,.14)">Record what the crew did</button>`}<button class="ndel" data-reopen="${id}">Reopen the story</button></div>`;
+    else h+=`<div class="storybtns"><button class="btn" data-resolve="${id}" style="border-color:var(--ency);background:rgba(255,204,77,.14)">Mark as resolved</button></div>`;
+  }
+  return h+'</div>';
+}
+$('screen').addEventListener('click',e=>{
+  const rv=e.target.closest('[data-resolve]');if(rv){const id=rv.dataset.resolve;S.resolved[id]={t:Date.now()};logStory=id;save();play('confirm',.7);show('log');toast(`Story resolved. Record what the crew did on ${BODY[id].name}`);return}
+  const ls=e.target.closest('[data-logstory]');if(ls){logStory=ls.dataset.logstory;show('log');return}
+  const ro=e.target.closest('[data-reopen]');if(ro){if(!ro.classList.contains('sure')){ro.classList.add('sure');ro.textContent='Tap again to reopen';return}delete S.resolved[ro.dataset.reopen];save();play('toggle');refreshDetail(true);return}
+  const ps=e.target.closest('[data-playstory]');if(ps){(logsLoaded?Promise.resolve():loadLogs()).then(()=>playEntry(ps.dataset.playstory));return}
+});
+
+/* ---------- translator ---------- */
+const COMMON=['Hello','We come in peace','We are explorers from far away','What is your name?','Thank you','Can we trade?','Is there water here?','Danger!','Friend','Goodbye'];
+const SPECIAL={skyhold:['The whales are our family','Fly high, fly free'],undervale:['Is there anything above the ceiling?','The light is warm'],duskara:['Keep walking','Where does the walking end?'],mikros:['Please watch your step','You are very big'],oro:['The road is open','Trade at the crossroads'],hesper:['Any news from the stars?','The sea is calm today'],calyx:['We speak in light','Your colours are beautiful'],tessaly:['Come sit by the fire','Tell us a story'],nambu:['Listen to the drums','The jungle is singing'],vireo:['Fly with us','The wind is our road'],codex:['May we see your samples?','Everything is worth keeping'],driftholm:['Do you know a home for us?','Our sun went dark'],mycelia:['Where have our spores landed?','We are one and many']};
+function srand(str){let h=2166136261;for(const c of str)h=Math.imul(h^c.charCodeAt(0),16777619);return()=>{h=Math.imul(h^(h>>>15),2246822507);h=Math.imul(h^(h>>>13),3266489909);return((h^=h>>>16)>>>0)/4294967296}}
+const civs=()=>U.filter(b=>(b.kind==='civ'||b.kind==='advanced')&&S.visited.includes(b.id));
+function glyph(r){const P=[[3,3],[10,3],[17,3],[3,10],[10,10],[17,10],[3,17],[10,17],[17,17]];let d='';const n=2+Math.floor(r()*3);
+  for(let i=0;i<n;i++){const a=P[Math.floor(r()*9)],b=P[Math.floor(r()*9)],k=r();
+    if(k<.5)d+=`<path d="M${a[0]} ${a[1]}L${b[0]} ${b[1]}"/>`;else if(k<.75)d+=`<path d="M${a[0]} ${a[1]}Q10 ${r()<.5?0:20} ${b[0]} ${b[1]}"/>`;else if(k<.9)d+=`<circle cx="${a[0]}" cy="${a[1]}" r="${2+r()*2}"/>`;else d+=`<circle cx="${a[0]}" cy="${a[1]}" r="1.4" fill="currentColor"/>`}
+  return `<svg viewBox="0 0 20 20" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round">${d}</svg>`}
+function phraseData(civId,text,i){
+  const r=srand(civId+'|'+text),cr=srand(civId+'c'),pool='bdfgklmnprstvzhx',cons=Array.from({length:6},()=>pool[Math.floor(cr()*pool.length)]).join(''),vw='aeiouy',vow=Array.from({length:3},()=>vw[Math.floor(cr()*6)]).join('');
+  const words=text.replace(/[?!]/g,'').split(' ');
+  return {glyphs:words.map(w=>`<span class="w">${Array.from({length:Math.min(4,Math.max(1,Math.ceil(w.length/3)))},()=>glyph(r)).join('')}</span>`).join(''),
+    say:words.map(w=>Array.from({length:Math.min(3,Math.max(1,Math.ceil(w.length/3)))},()=>cons[Math.floor(r()*cons.length)]+vow[Math.floor(r()*vow.length)]+(r()<.3?cons[Math.floor(r()*cons.length)]:'')).join('')).join(' '),text};
+}
+function phrasesFor(id){return [...COMMON,...(SPECIAL[id]||[])]}
+function isDecoded(id,i){const b=BODY[id];return (S.decoded[id]||[]).includes(i)||(b.kind==='advanced'&&i%2===0)}
+function renderTrans(){
+  const el=$('st-trans'),list=civs();
+  if(!list.length){el.innerHTML=`<div class="soon">${svg(STATIONS.find(s=>s.id==='trans').icon)}<h2>Translator</h2><p>No civilizations contacted yet. A phrase book unlocks when the ship visits a world with a civilization.</p></div>`;return}
+  if(!S.transSel||!list.some(b=>b.id===S.transSel))S.transSel=list.some(b=>b.id===S.at)?S.at:list[list.length-1].id;
+  const id=S.transSel,ph=phrasesFor(id),done=ph.filter((_,i)=>isDecoded(id,i)).length,civ=ENT[id]?.civ;
+  el.innerHTML=`<div class="loghead"><h2 style="color:var(--trans)">Translator<small>${list.length} civilization${list.length===1?'':'s'} contacted</small></h2></div>
+  <div class="tgrid"><div class="tlist">${list.map(b=>`<button class="eitem" data-civ="${b.id}" aria-current="${b.id===id}" style="--ency:var(--trans)"><span class="orb" style="${orbStyle(b)}"></span><span><b>${esc(ENT[b.id]?.civ?.name||b.name)}</b><small>${esc(b.name)}</small></span></button>`).join('')}</div>
+  <div><div class="kind">${esc(BODY[id].name)} \u00b7 ${done} of ${ph.length} phrases decoded${BODY[id].kind==='advanced'?' \u00b7 they already know some of our words':''}</div><h2 style="font-size:30px;color:var(--trans);margin:4px 0 12px">${esc(civ?.name||BODY[id].name)}</h2>
+  <div class="phrases">${ph.map((t,i)=>{const d=phraseData(id,t,i),ok=isDecoded(id,i);return `<div class="phrase" data-ph="${i}"><div><div class="glyphs">${d.glyphs}</div><div class="say">\u201c${esc(d.say)}\u201d</div><div class="mean${ok?'':' hid'}">${ok?esc(t):'Not decoded yet'}</div></div><div class="pbtns"><button data-speak="${i}">Speak</button>${ok?'':`<button data-decode="${i}">Decode</button>`}</div></div>`}).join('')}</div></div></div>`;
+}
+function speak(id,i){
+  if(!ctx||!master)return;const d=phraseData(id,phrasesFor(id)[i],i),r=srand(id+'voice'),base=140+r()*260,t0=ctx.currentTime;let t=t0;
+  for(const syl of d.say.replace(/ /g,'|').split('')){ if(syl==='|'){t+=.12;continue}
+    const o=ctx.createOscillator(),g=ctx.createGain(),f=ctx.createBiquadFilter(),v=ctx.createOscillator(),vg=ctx.createGain();
+    o.type=r()<.5?'triangle':'sawtooth';const p=base*(.8+(syl.charCodeAt(0)%7)/14);o.frequency.setValueAtTime(p,t);o.frequency.linearRampToValueAtTime(p*(.9+r()*.3),t+.09);
+    v.frequency.value=6+r()*6;vg.gain.value=p*.04;v.connect(vg).connect(o.frequency);
+    f.type='bandpass';f.frequency.value=600+(syl.charCodeAt(0)%11)*140;f.Q.value=3;
+    g.gain.setValueAtTime(0,t);g.gain.linearRampToValueAtTime(.22,t+.015);g.gain.linearRampToValueAtTime(0,t+.085);
+    o.connect(f).connect(g).connect(master);o.start(t);v.start(t);o.stop(t+.1);v.stop(t+.1);t+=.075}
+}
+$('screen').addEventListener('click',e=>{
+  const cv=e.target.closest('[data-civ]');if(cv){S.transSel=cv.dataset.civ;save();play('tap');renderTrans();return}
+  const sp=e.target.closest('[data-speak]');if(sp){unlockAudio();speak(S.transSel,+sp.dataset.speak);return}
+  const dc=e.target.closest('[data-decode]');if(dc){const i=+dc.dataset.decode,card=dc.closest('.phrase');card.classList.add('decoding');dc.disabled=true;warble(1.4);
+    const m=card.querySelector('.mean');let n=0;const scr=setInterval(()=>{m.textContent=Array.from({length:10},()=>'\u2591\u2592\u2593#%&@'[Math.floor(Math.random()*7)]).join('');if(++n>12){clearInterval(scr);const id=S.transSel;(S.decoded[id]=S.decoded[id]||[]).push(i);save();play('confirm',.6);renderTrans()}},115);return}
+});
+
 /* ---------- status station ---------- */
 function gauge(val,color,label,unit,id){
   const r=52,c=2*Math.PI*r*.75,on=c*val/100;
@@ -802,6 +1003,8 @@ function show(id){
   if(id==='status')renderStatus();
   if(id==='ency')renderEncy();else window.Planet3D?.stop();
   if(id==='bio')renderBio();
+  if(id==='log')renderLog();else stopPlayer();
+  if(id==='trans')renderTrans();
 }
 function renderAll(){renderHeader();renderSide();renderMap();if(S.station==='status')renderStatus()}
 
@@ -881,7 +1084,7 @@ async function launch(id){
 async function arrive(animate){
   if(busy)return;busy=true;
   const id=S.trip.to;closeCockpit();
-  S.fuel=Math.max(0,S.trip.fuel0-S.trip.cost);S.at=id;if(!S.visited.includes(id))S.visited.push(id);S.trip=null;S.sel=null;lastBeep=-1;save();
+  S.fuel=Math.max(0,S.trip.fuel0-S.trip.cost);const been=S.visited.includes(id);S.visits[id]=been?(S.visits[id]||1)+1:1;S.at=id;if(!been)S.visited.push(id);S.trip=null;S.sel=null;lastBeep=-1;save();
   if(animate){
     $('app').classList.add('jumping');play('arrive');
     if(!still){await rampWarp(.9,500);await flash();await rampWarp(0,1300)}else{warp=0}
